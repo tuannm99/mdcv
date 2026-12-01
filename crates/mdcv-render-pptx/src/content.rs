@@ -1,0 +1,579 @@
+//! Document IR → [`SlideContent`]. Everything that cannot be represented is reported
+//! here (GUIDE.md §13.3: unsupported elements are never silently discarded).
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use mdcv_core::ir::{Block, BlockNode, ColumnAlignment, ImageRef, Inline, Slide, TableBlock};
+use mdcv_theme::{Theme, TypeStyle};
+
+use crate::diagnostics::{block_kind, Diagnostic};
+use crate::error::PptxResult;
+use crate::media::{Graphic, MediaId, MediaStore, Mermaid};
+use crate::model::{
+    Bullet, Font, Paragraph, Picture, Run, RunStyle, Segment, SlideContent, Table, Title,
+};
+use crate::ooxml::package::{Relationships, HYPERLINK_REL, IMAGE_REL};
+use crate::ooxml::uri::external_uri;
+
+/// Points of indentation per list or quote level.
+const INDENT: f32 = 24.0;
+/// DrawingML has list levels 0–8.
+const MAX_LEVEL: u8 = 8;
+/// Code and tables are set smaller than body text so that they fit.
+const CODE_SCALE: f32 = 0.8;
+const TABLE_SCALE: f32 = 0.8;
+const CAPTION_SCALE: f32 = 0.75;
+const CODE_LINE_HEIGHT: f32 = 1.35;
+
+#[derive(Debug, Clone, Copy, Default)]
+struct Context {
+    list_depth: u8,
+    margin: f32,
+    quoted: bool,
+    /// Inside a list or quote, where content cannot leave the surrounding text box.
+    nested: bool,
+}
+
+/// Where images and diagrams come from.
+pub struct Sources<'a> {
+    pub markdown_dir: Option<&'a std::path::Path>,
+    pub asset_dirs: &'a [PathBuf],
+    pub mermaid: Option<&'a Mermaid<'a>>,
+}
+
+pub struct ContentBuilder<'a> {
+    theme: &'a Theme,
+    slide: u32,
+    rels: &'a mut Relationships,
+    links: HashMap<String, String>,
+    diagnostics: &'a mut Vec<Diagnostic>,
+    sources: &'a Sources<'a>,
+    media: &'a mut MediaStore,
+    media_rels: HashMap<MediaId, String>,
+    /// Images met inside the text being built, placed right after it.
+    pending_images: Vec<ImageRef>,
+    segments: Vec<Segment>,
+}
+
+impl<'a> ContentBuilder<'a> {
+    pub fn new(
+        theme: &'a Theme,
+        slide: u32,
+        rels: &'a mut Relationships,
+        diagnostics: &'a mut Vec<Diagnostic>,
+        sources: &'a Sources<'a>,
+        media: &'a mut MediaStore,
+    ) -> Self {
+        Self {
+            theme,
+            slide,
+            rels,
+            links: HashMap::new(),
+            diagnostics,
+            sources,
+            media,
+            media_rels: HashMap::new(),
+            pending_images: Vec::new(),
+            segments: Vec::new(),
+        }
+    }
+
+    /// With `take_title`, a heading that opens the slide becomes its title;
+    /// everything else is body.
+    pub fn build(mut self, slide: &Slide, take_title: bool) -> PptxResult<SlideContent> {
+        let mut blocks = slide.blocks.as_slice();
+        let mut title = None;
+        if let Some((first, rest)) = blocks.split_first().filter(|_| take_title) {
+            if let Block::Heading { level, inline } = &first.block {
+                let mut paragraph = self.heading(*level, inline, Context::default());
+                // Its position comes from the title region alone.
+                paragraph.space_before = 0.0;
+                paragraph.space_after = 0.0;
+                title = Some(Title { paragraph });
+                // A title cannot hold a picture, and the layout may have no body.
+                for _ in std::mem::take(&mut self.pending_images) {
+                    self.unsupported("image in the slide title");
+                }
+                blocks = rest;
+            }
+        }
+        for node in blocks {
+            self.block(node, Context::default())?;
+        }
+        for node in &slide.speaker_notes {
+            self.unsupported(block_kind(&node.block));
+        }
+        Ok(SlideContent {
+            title,
+            body: self.segments,
+        })
+    }
+
+    fn block(&mut self, node: &BlockNode, context: Context) -> PptxResult<()> {
+        match &node.block {
+            Block::Heading { level, inline } => {
+                let paragraph = self.heading(*level, inline, context);
+                self.push_text_block(paragraph)?;
+            }
+            Block::Paragraph(inline) => {
+                let paragraph = self.body_paragraph(inline, context);
+                self.push_text_block(paragraph)?;
+            }
+            Block::List {
+                ordered,
+                start,
+                items,
+            } => self.list(*ordered, start.unwrap_or(1), items, context)?,
+            Block::Blockquote(blocks) => {
+                let inner = Context {
+                    margin: context.margin + INDENT,
+                    quoted: true,
+                    nested: true,
+                    ..context
+                };
+                for node in blocks {
+                    self.block(node, inner)?;
+                }
+            }
+            Block::CodeBlock { source, .. } => self.code_block(source, context),
+            Block::Table(table) => {
+                let table = self.table(table);
+                self.segments.push(Segment::Table(table));
+                self.report_moved_images();
+                self.flush_images()?;
+            }
+            Block::Image(image) => self.image(image)?,
+            Block::MermaidDiagram(diagram) => match self.sources.mermaid {
+                Some(mermaid) => {
+                    let graphic = self.media.diagram(self.slide, mermaid, &diagram.source)?;
+                    self.picture(graphic, "Mermaid diagram", diagram.title.as_deref());
+                }
+                None => self
+                    .diagnostics
+                    .push(Diagnostic::MermaidNotConfigured { slide: self.slide }),
+            },
+            other @ (Block::ThematicBreak | Block::Directive(_)) => {
+                self.unsupported(block_kind(other));
+            }
+        }
+        Ok(())
+    }
+
+    fn list(
+        &mut self,
+        ordered: bool,
+        start: u64,
+        items: &[Vec<BlockNode>],
+        context: Context,
+    ) -> PptxResult<()> {
+        let level = context.list_depth.min(MAX_LEVEL);
+        let inner = Context {
+            list_depth: context.list_depth.saturating_add(1),
+            margin: context.margin + INDENT,
+            nested: true,
+            ..context
+        };
+        for (index, blocks) in items.iter().enumerate() {
+            let bullet = if ordered {
+                Bullet::Number(start.saturating_add(index as u64))
+            } else {
+                Bullet::Dot
+            };
+            // The marker goes on the item's opening paragraph. An item that opens
+            // with something else (a nested list, code) gets an empty one for it.
+            let (mut opening, rest) = match blocks.split_first() {
+                Some((
+                    BlockNode {
+                        block: Block::Paragraph(inline),
+                        ..
+                    },
+                    rest,
+                )) => (self.body_paragraph(inline, inner), rest),
+                _ => (self.body_paragraph(&[], inner), blocks.as_slice()),
+            };
+            opening.level = level;
+            opening.bullet = bullet;
+            opening.hanging = INDENT;
+            opening.space_after = self.theme.spacing.paragraph / 2.0;
+            if !opening.runs.is_empty() {
+                self.report_moved_images();
+            }
+            // Pushed even without runs, so that numbering has no gaps.
+            self.push_always(opening);
+            self.flush_images()?;
+            for node in rest {
+                self.block(node, inner)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn table(&mut self, table: &TableBlock) -> Table {
+        let columns = std::iter::once(&table.header)
+            .chain(&table.rows)
+            .map(Vec::len)
+            .max()
+            .unwrap_or(0);
+        let mut alignments = table.alignments.clone();
+        alignments.resize(columns, ColumnAlignment::None);
+
+        let body = &self.theme.typography.body;
+        let size = body.size * TABLE_SCALE;
+        let line = size * body.line_height.min(1.3);
+        let rows = std::iter::once(&table.header)
+            .chain(&table.rows)
+            .enumerate()
+            .map(|(row, cells)| {
+                (0..columns)
+                    .map(|column| {
+                        let run = RunStyle {
+                            size,
+                            bold: row == 0,
+                            italic: false,
+                            font: Font::Minor,
+                            color: "tx1",
+                            link: None,
+                        };
+                        let mut runs = Vec::new();
+                        if let Some(inline) = cells.get(column) {
+                            self.inline(inline, &run, &mut runs);
+                        }
+                        Paragraph {
+                            runs,
+                            level: 0,
+                            bullet: Bullet::None,
+                            margin: 0.0,
+                            hanging: 0.0,
+                            line,
+                            space_before: 0.0,
+                            space_after: 0.0,
+                            size,
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        Table { alignments, rows }
+    }
+
+    /// An image on its own, or one moved out of the text that contained it.
+    fn image(&mut self, image: &ImageRef) -> PptxResult<()> {
+        let Some(markdown_dir) = self.sources.markdown_dir else {
+            self.diagnostics
+                .push(Diagnostic::ImageWithoutBaseDirectory {
+                    slide: self.slide,
+                    source: image.source.clone(),
+                });
+            return Ok(());
+        };
+        let graphic = self.media.image(
+            self.slide,
+            markdown_dir,
+            self.sources.asset_dirs,
+            &image.source,
+        )?;
+        self.picture(graphic, &image.alt, image.title.as_deref());
+        Ok(())
+    }
+
+    fn picture(&mut self, graphic: Graphic, alt: &str, caption: Option<&str>) {
+        let picture = Picture {
+            raster_rel: self.media_rel(graphic.raster),
+            svg_rel: graphic.svg.map(|id| self.media_rel(id)),
+            alt: alt.to_string(),
+            width: graphic.width,
+            height: graphic.height,
+            max_enlarge: graphic.max_enlarge,
+        };
+        self.segments.push(Segment::Picture(picture));
+        if let Some(caption) = caption {
+            let body = &self.theme.typography.body;
+            let size = body.size * CAPTION_SCALE;
+            let style = RunStyle {
+                size,
+                bold: false,
+                italic: false,
+                font: Font::Minor,
+                color: "accent4",
+                link: None,
+            };
+            let mut runs = Vec::new();
+            push_text(&mut runs, caption, &style);
+            self.segments.push(Segment::Caption(Paragraph {
+                runs,
+                level: 0,
+                bullet: Bullet::None,
+                margin: 0.0,
+                hanging: 0.0,
+                line: size * 1.3,
+                space_before: 0.0,
+                space_after: 0.0,
+                size,
+            }));
+        }
+    }
+
+    /// One relationship per media file on this slide.
+    fn media_rel(&mut self, id: MediaId) -> String {
+        let file = &self.media.get(id).file;
+        let rels = &mut *self.rels;
+        self.media_rels
+            .entry(id)
+            .or_insert_with(|| rels.add(IMAGE_REL, format!("../media/{file}")))
+            .clone()
+    }
+
+    /// Pictures cannot sit inside a line of text or a table cell.
+    fn report_moved_images(&mut self) {
+        for image in &self.pending_images {
+            self.diagnostics.push(Diagnostic::InlineImageMoved {
+                slide: self.slide,
+                source: image.source.clone(),
+            });
+        }
+    }
+
+    fn flush_images(&mut self) -> PptxResult<()> {
+        for image in std::mem::take(&mut self.pending_images) {
+            self.image(&image)?;
+        }
+        Ok(())
+    }
+
+    fn push_text_block(&mut self, paragraph: Paragraph) -> PptxResult<()> {
+        if !paragraph.runs.is_empty() {
+            self.report_moved_images();
+        }
+        self.push(paragraph);
+        self.flush_images()
+    }
+
+    fn heading(&mut self, level: u8, inline: &[Inline], context: Context) -> Paragraph {
+        let typography = &self.theme.typography;
+        let style = match level {
+            1 => &typography.h1,
+            2 => &typography.h2,
+            _ => &typography.h3,
+        };
+        let run = RunStyle {
+            size: style.size,
+            bold: is_bold(&style.weight),
+            italic: context.quoted,
+            font: Font::Major,
+            color: "tx1",
+            link: None,
+        };
+        let mut paragraph = self.paragraph(inline, run, style, context);
+        paragraph.space_before = self.theme.spacing.heading / 2.0;
+        paragraph.space_after = self.theme.spacing.heading / 2.0;
+        paragraph
+    }
+
+    fn body_paragraph(&mut self, inline: &[Inline], context: Context) -> Paragraph {
+        let style = &self.theme.typography.body;
+        let run = RunStyle {
+            size: style.size,
+            bold: is_bold(&style.weight),
+            italic: context.quoted,
+            font: Font::Minor,
+            color: if context.quoted { "accent4" } else { "tx1" },
+            link: None,
+        };
+        let mut paragraph = self.paragraph(inline, run, style, context);
+        paragraph.space_after = self.theme.spacing.paragraph;
+        paragraph
+    }
+
+    fn paragraph(
+        &mut self,
+        inline: &[Inline],
+        run: RunStyle,
+        style: &TypeStyle,
+        context: Context,
+    ) -> Paragraph {
+        let mut runs = Vec::new();
+        self.inline(inline, &run, &mut runs);
+        Paragraph {
+            runs,
+            level: context.list_depth.saturating_sub(1).min(MAX_LEVEL),
+            bullet: Bullet::None,
+            margin: context.margin,
+            hanging: 0.0,
+            line: style.size * style.line_height,
+            space_before: 0.0,
+            space_after: 0.0,
+            size: style.size,
+        }
+    }
+
+    fn inline(&mut self, inline: &[Inline], style: &RunStyle, runs: &mut Vec<Run>) {
+        for item in inline {
+            match item {
+                Inline::Text(text) => push_text(runs, text, style),
+                Inline::SoftBreak => push_text(runs, " ", style),
+                Inline::HardBreak => runs.push(Run::Break(style.clone())),
+                Inline::Strong(inner) => {
+                    let style = RunStyle {
+                        bold: true,
+                        ..style.clone()
+                    };
+                    self.inline(inner, &style, runs);
+                }
+                Inline::Emphasis(inner) => {
+                    let style = RunStyle {
+                        italic: true,
+                        ..style.clone()
+                    };
+                    self.inline(inner, &style, runs);
+                }
+                Inline::Code(text) => {
+                    let style = RunStyle {
+                        font: Font::Code,
+                        ..style.clone()
+                    };
+                    push_text(runs, text, &style);
+                }
+                Inline::Link { target, inline, .. } => {
+                    let style = RunStyle {
+                        link: self.link(target),
+                        ..style.clone()
+                    };
+                    self.inline(inline, &style, runs);
+                }
+                Inline::Image(image) => self.pending_images.push(image.clone()),
+            }
+        }
+    }
+
+    /// Returns the relationship id for `target`, reusing one per distinct URI.
+    fn link(&mut self, target: &str) -> Option<String> {
+        let Some(uri) = external_uri(target) else {
+            self.diagnostics.push(Diagnostic::LinkNotExported {
+                slide: self.slide,
+                target: target.to_string(),
+            });
+            return None;
+        };
+        let rels = &mut *self.rels;
+        let id = self
+            .links
+            .entry(uri)
+            .or_insert_with_key(|uri| rels.add_external(HYPERLINK_REL, uri));
+        Some(id.clone())
+    }
+
+    fn code_block(&mut self, source: &str, context: Context) {
+        let size = self.theme.typography.body.size * CODE_SCALE;
+        let style = RunStyle {
+            size,
+            bold: is_bold(&self.theme.fonts.code.weight),
+            italic: false,
+            font: Font::Code,
+            // Without a background of its own, nested code keeps the normal color.
+            color: if context.nested {
+                "tx1"
+            } else {
+                code_text_color(self.theme)
+            },
+            link: None,
+        };
+        let lines: Vec<Paragraph> = source
+            .strip_suffix('\n')
+            .unwrap_or(source)
+            .split('\n')
+            .map(|line| {
+                let mut runs = Vec::new();
+                push_text(&mut runs, line.trim_end_matches('\r'), &style);
+                Paragraph {
+                    runs,
+                    level: context.list_depth.saturating_sub(1).min(MAX_LEVEL),
+                    bullet: Bullet::None,
+                    margin: context.margin,
+                    hanging: 0.0,
+                    line: size * CODE_LINE_HEIGHT,
+                    space_before: 0.0,
+                    space_after: 0.0,
+                    size,
+                }
+            })
+            .collect();
+        if context.nested {
+            for paragraph in lines {
+                self.push_always(paragraph);
+            }
+        } else {
+            self.segments.push(Segment::Code(lines));
+        }
+    }
+
+    /// Skips paragraphs left empty, e.g. one holding only an unsupported image.
+    fn push(&mut self, paragraph: Paragraph) {
+        if !paragraph.runs.is_empty() {
+            self.push_always(paragraph);
+        }
+    }
+
+    fn push_always(&mut self, paragraph: Paragraph) {
+        match self.segments.last_mut() {
+            Some(Segment::Text(paragraphs)) => paragraphs.push(paragraph),
+            _ => self.segments.push(Segment::Text(vec![paragraph])),
+        }
+    }
+
+    fn unsupported(&mut self, kind: &'static str) {
+        self.diagnostics.push(Diagnostic::UnsupportedBlock {
+            slide: self.slide,
+            kind,
+        });
+    }
+}
+
+/// A newline inside text (possible in raw HTML) becomes a line break.
+fn push_text(runs: &mut Vec<Run>, text: &str, style: &RunStyle) {
+    for (index, line) in text.trim_end_matches('\n').split('\n').enumerate() {
+        if index > 0 {
+            runs.push(Run::Break(style.clone()));
+        }
+        if !line.is_empty() {
+            runs.push(Run::Text(line.to_string(), style.clone()));
+        }
+    }
+}
+
+pub fn is_bold(weight: &str) -> bool {
+    matches!(weight, "bold" | "semibold" | "bolder")
+        || weight.parse::<u16>().is_ok_and(|weight| weight >= 600)
+}
+
+/// Whichever of the theme's text and background colors reads better on the code
+/// background. A theme may set `code_background` equal to `text`, as `default` does.
+fn code_text_color(theme: &Theme) -> &'static str {
+    let background = luminance(&theme.colors.code_background);
+    let contrast = |hex: &str| {
+        let other = luminance(hex);
+        (background.max(other) + 0.05) / (background.min(other) + 0.05)
+    };
+    if contrast(&theme.colors.text) >= contrast(&theme.colors.background) {
+        "tx1"
+    } else {
+        "bg1"
+    }
+}
+
+/// WCAG relative luminance of a validated `#RRGGBB[AA]` color.
+fn luminance(hex: &str) -> f32 {
+    let channel = |at: usize| {
+        let value = hex
+            .get(at..at + 2)
+            .and_then(|digits| u8::from_str_radix(digits, 16).ok())
+            .unwrap_or(0);
+        let value = f32::from(value) / 255.0;
+        if value <= 0.040_45 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
+}

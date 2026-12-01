@@ -1,0 +1,198 @@
+//! Assembles a [`Document`] and a [`Theme`] into a PPTX package.
+
+use mdcv_core::ir::Document;
+use mdcv_layout::LayoutSet;
+use mdcv_theme::Theme;
+
+use crate::content::{ContentBuilder, Sources};
+use crate::diagnostics::Diagnostic;
+use crate::error::{PptxError, PptxResult};
+use crate::media::MediaStore;
+use crate::ooxml::package::{Package, Relationships};
+use crate::ooxml::units::slide_side_emu;
+use crate::parts;
+use crate::placement::place;
+use crate::selection::{RenderOptions, Templates};
+
+#[derive(Debug, Clone)]
+pub struct RenderedPptx {
+    /// The complete `.pptx` file.
+    pub bytes: Vec<u8>,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+macro_rules! rel_type {
+    ($name:literal) => {
+        concat!(
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/",
+            $name
+        )
+    };
+}
+
+macro_rules! content_type {
+    ($name:literal) => {
+        concat!(
+            "application/vnd.openxmlformats-officedocument.",
+            $name,
+            "+xml"
+        )
+    };
+}
+
+const CORE_PROPS_REL: &str =
+    "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
+
+/// `layouts` should have been validated against `theme.slide`'s dimensions.
+pub fn render(
+    document: &Document,
+    theme: &Theme,
+    layouts: &LayoutSet,
+    options: &RenderOptions,
+) -> PptxResult<RenderedPptx> {
+    let templates = Templates::new(layouts)?;
+    let side = |dimension, inches| {
+        slide_side_emu(inches).ok_or(PptxError::SlideSize { dimension, inches })
+    };
+    let width = side("width", theme.slide.width)?;
+    let height = side("height", theme.slide.height)?;
+
+    let mut package = Package::default();
+    package
+        .root_rels()
+        .add(rel_type!("officeDocument"), "ppt/presentation.xml");
+    package.root_rels().add(CORE_PROPS_REL, "docProps/core.xml");
+    package
+        .root_rels()
+        .add(rel_type!("extended-properties"), "docProps/app.xml");
+
+    let mut presentation_rels = Relationships::default();
+    let master_rel =
+        presentation_rels.add(rel_type!("slideMaster"), "slideMasters/slideMaster1.xml");
+    presentation_rels.add(rel_type!("theme"), "theme/theme1.xml");
+    let slide_rels: Vec<String> = (1..=document.slides.len())
+        .map(|number| {
+            presentation_rels.add(rel_type!("slide"), format!("slides/slide{number}.xml"))
+        })
+        .collect();
+
+    package.add_xml(
+        "ppt/presentation.xml",
+        content_type!("presentationml.presentation.main"),
+        &parts::presentation::presentation(&master_rel, &slide_rels, width, height),
+        presentation_rels,
+    )?;
+
+    let layout_file = |index: usize| format!("slideLayout{}.xml", index + 1);
+
+    let mut master_rels = Relationships::default();
+    let layout_rels: Vec<String> = (0..templates.all().len())
+        .map(|index| {
+            master_rels.add(
+                rel_type!("slideLayout"),
+                format!("../slideLayouts/{}", layout_file(index)),
+            )
+        })
+        .collect();
+    master_rels.add(rel_type!("theme"), "../theme/theme1.xml");
+    package.add_xml(
+        "ppt/slideMasters/slideMaster1.xml",
+        content_type!("presentationml.slideMaster"),
+        &parts::slide::slide_master(theme, templates.fallback(), &layout_rels),
+        master_rels,
+    )?;
+
+    for (index, template) in templates.all().iter().enumerate() {
+        let mut rels = Relationships::default();
+        rels.add(rel_type!("slideMaster"), "../slideMasters/slideMaster1.xml");
+        package.add_xml(
+            format!("ppt/slideLayouts/{}", layout_file(index)),
+            content_type!("presentationml.slideLayout"),
+            &parts::slide::layout(template),
+            rels,
+        )?;
+    }
+
+    package.add_xml(
+        "ppt/theme/theme1.xml",
+        content_type!("theme"),
+        &parts::theme::theme(theme),
+        Relationships::default(),
+    )?;
+
+    let sources = Sources {
+        markdown_dir: options.markdown_dir.as_deref(),
+        asset_dirs: &options.asset_dirs,
+        mermaid: options.mermaid.as_ref(),
+    };
+    let mut media = MediaStore::default();
+    let mut diagnostics: Vec<Diagnostic> = options
+        .slide_layouts
+        .keys()
+        .filter(|&&number| document.slides.iter().all(|s| s.metadata.number != number))
+        .map(|&slide| Diagnostic::UnknownSlide { slide })
+        .collect();
+    for (index, slide) in document.slides.iter().enumerate() {
+        let number = slide.metadata.number;
+        let selected = templates.select(layouts, options, slide, &mut diagnostics);
+        let template = &templates.all()[selected];
+
+        let mut rels = Relationships::default();
+        rels.add(
+            rel_type!("slideLayout"),
+            format!("../slideLayouts/{}", layout_file(selected)),
+        );
+        let content = ContentBuilder::new(
+            theme,
+            number,
+            &mut rels,
+            &mut diagnostics,
+            &sources,
+            &mut media,
+        )
+        .build(slide, template.title.is_some())?;
+        let placement = place(theme, template, &content);
+        diagnostics.extend(
+            placement
+                .overflows
+                .iter()
+                .map(|overflow| Diagnostic::Overflow {
+                    slide: number,
+                    region: overflow.region.clone(),
+                    percent: overflow.percent,
+                }),
+        );
+        package.add_xml(
+            format!("ppt/slides/slide{}.xml", index + 1),
+            content_type!("presentationml.slide"),
+            &parts::slide::slide(theme, template, &content, &placement),
+            rels,
+        )?;
+    }
+
+    for item in media.into_media() {
+        package.add_binary(
+            format!("ppt/media/{}", item.file),
+            item.content_type,
+            item.bytes,
+        );
+    }
+
+    package.add_xml(
+        "docProps/core.xml",
+        "application/vnd.openxmlformats-package.core-properties+xml",
+        &parts::doc_props::core(document.metadata.title.as_deref()),
+        Relationships::default(),
+    )?;
+    package.add_xml(
+        "docProps/app.xml",
+        content_type!("extended-properties"),
+        &parts::doc_props::app(),
+        Relationships::default(),
+    )?;
+
+    Ok(RenderedPptx {
+        bytes: package.into_zip()?,
+        diagnostics,
+    })
+}

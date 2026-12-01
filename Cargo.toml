@@ -7,6 +7,7 @@ members = [
   "crates/mdcv-render-html",
   "crates/mdcv-layout",
   "crates/mdcv-diagram",
+  "crates/mdcv-render-pptx",
 ]
 
 [workspace.package]
@@ -25,3 +26,7 @@ usvg = "0.49"
 syntect = { version = "5", default-features = false, features = ["default-fancy"] }
 base64 = "0.22"
 tempfile = "3"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+quick-xml = "0.42"
+resvg = "0.49"
+image = { version = "0.25", default-features = false, features = ["png", "webp"] }
