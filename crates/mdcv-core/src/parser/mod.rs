@@ -1,0 +1,166 @@
+//! Markdown → Document IR parser, built directly on the `pulldown-cmark` event
+//! stream (ADR-0001) rather than any intermediate generic AST.
+
+mod blocks;
+mod inline;
+
+use std::iter::Peekable;
+
+use pulldown_cmark::{Event, MetadataBlockKind, Options, Parser as CmarkParser};
+
+use crate::error::{ParseError, ParseResult};
+use crate::ir::{Document, DocumentMetadata, Slide, SlideMetadata};
+
+pub(crate) type EventIter<'a> = Peekable<pulldown_cmark::OffsetIter<'a>>;
+
+/// Options enabled: only extensions the Document IR actually has a representation
+/// for (GUIDE.md §2.1 frontmatter, §10 images, §11 Mermaid, standard tables). Footnotes,
+/// strikethrough, and task lists are intentionally left disabled for now — enabling an
+/// extension this parser then has nowhere to put would mean silently dropping
+/// content, which GUIDE.md principle 11 forbids. They are candidates for a later
+/// phase once the IR grows a representation for them.
+fn cmark_options() -> Options {
+    Options::ENABLE_TABLES | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
+}
+
+#[derive(Default)]
+pub(crate) struct IdGen(u64);
+
+impl IdGen {
+    pub(crate) fn next(&mut self) -> u64 {
+        let id = self.0;
+        self.0 += 1;
+        id
+    }
+}
+
+/// Parse Markdown source into a renderer-independent [`Document`].
+pub fn parse(source: &str) -> ParseResult<Document> {
+    let cmark = CmarkParser::new_ext(source, cmark_options()).into_offset_iter();
+    let mut events: EventIter = cmark.peekable();
+    let mut ids = IdGen::default();
+
+    let metadata = parse_frontmatter(&mut events)?;
+    let slides = parse_slides(&mut events, &mut ids)?;
+
+    Ok(Document { metadata, slides })
+}
+
+fn parse_frontmatter(events: &mut EventIter) -> ParseResult<DocumentMetadata> {
+    let is_metadata_start = matches!(
+        events.peek(),
+        Some((Event::Start(pulldown_cmark::Tag::MetadataBlock(_)), _))
+    );
+    if !is_metadata_start {
+        return Ok(DocumentMetadata::default());
+    }
+
+    let (_, start_span) = events.next().expect("peeked Start(MetadataBlock)");
+    let mut raw_yaml = String::new();
+    let mut end = start_span.end;
+    loop {
+        match events.next() {
+            Some((Event::Text(text), span)) => {
+                raw_yaml.push_str(&text);
+                end = span.end;
+            }
+            Some((Event::End(pulldown_cmark::TagEnd::MetadataBlock(kind)), span)) => {
+                end = span.end;
+                // `+++` (TOML) frontmatter is not YAML; mdcv only supports YAML
+                // frontmatter (GUIDE.md §2.1). Treat a TOML block as "no metadata"
+                // rather than failing the whole document on it.
+                if !matches!(kind, MetadataBlockKind::YamlStyle) {
+                    return Ok(DocumentMetadata::default());
+                }
+                break;
+            }
+            Some(_) => {}
+            None => break,
+        }
+    }
+
+    if raw_yaml.trim().is_empty() {
+        return Ok(DocumentMetadata::default());
+    }
+
+    let mapping: serde_norway::Mapping =
+        serde_norway::from_str(&raw_yaml).map_err(|source| ParseError::InvalidFrontmatter {
+            span: start_span.start..end,
+            source,
+        })?;
+
+    let title = mapping
+        .get("title")
+        .and_then(|v| v.as_str())
+        .map(str::to_owned);
+    let theme = mapping
+        .get("theme")
+        .and_then(|v| v.as_str())
+        .map(str::to_owned);
+
+    Ok(DocumentMetadata {
+        title,
+        theme,
+        raw: Some(mapping),
+    })
+}
+
+/// Splits the document into slides at top-level thematic breaks (GUIDE.md §6.4).
+///
+/// A `Rule` event only reaches this loop when it is genuinely top-level: nested
+/// thematic breaks (e.g. inside a blockquote) are consumed by [`blocks::parse_block`]
+/// while handling that container's own `Start`/`End` pair and never surface here, so
+/// no extra depth-tracking is needed to tell the two cases apart.
+fn parse_slides(events: &mut EventIter, ids: &mut IdGen) -> ParseResult<Vec<Slide>> {
+    let mut slides = Vec::new();
+    let mut current = Vec::new();
+    let mut slide_start = 0usize;
+    let mut last_end = 0usize;
+    let mut number = 1u32;
+
+    loop {
+        match events.peek() {
+            None => break,
+            Some((Event::Rule, _)) => {
+                let (_, span) = events.next().expect("peeked Rule");
+                slides.push(Slide {
+                    id: ids.next(),
+                    span: slide_start..last_end.max(slide_start),
+                    metadata: SlideMetadata { number },
+                    blocks: std::mem::take(&mut current),
+                    speaker_notes: Vec::new(),
+                });
+                number += 1;
+                slide_start = span.end;
+                last_end = span.end;
+            }
+            Some(_) => match blocks::parse_block(events, ids)? {
+                Some(block) => {
+                    last_end = block.span.end;
+                    current.push(block);
+                }
+                None => {
+                    // Defensive: a leaf event neither Rule nor block-shaped (none
+                    // currently reach here given `cmark_options()`). Consume one
+                    // event so a future unexpected event type can't loop forever.
+                    if events.next().is_none() {
+                        break;
+                    }
+                }
+            },
+        }
+    }
+
+    slides.push(Slide {
+        id: ids.next(),
+        span: slide_start..last_end.max(slide_start),
+        metadata: SlideMetadata { number },
+        blocks: current,
+        speaker_notes: Vec::new(),
+    });
+
+    Ok(slides)
+}
+
+#[cfg(test)]
+mod tests;

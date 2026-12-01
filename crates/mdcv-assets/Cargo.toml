@@ -1,0 +1,20 @@
+[package]
+name = "mdcv-assets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Shared asset resolution, format/dimension probing, and registry for mdcv"
+
+[dependencies]
+thiserror.workspace = true
+imagesize.workspace = true
+usvg.workspace = true
+
+[dev-dependencies]
+# Dev-only: used to synthesize correctly-encoded PNG/JPEG/GIF/WebP test fixtures
+# rather than hand-authoring binary literals that could be subtly wrong. Production
+# code does not depend on `image` yet — full decode/re-encode is deferred to Phase 7
+# (PPTX embedding), see src/lib.rs module docs.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+tempfile = "3"

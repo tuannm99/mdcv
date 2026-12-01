@@ -1,0 +1,15 @@
+[package]
+name = "mdcv-layout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Layout schema, registry, and content-fitting primitives for mdcv (GUIDE.md §8)"
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+serde_norway.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

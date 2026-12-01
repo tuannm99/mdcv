@@ -1,0 +1,37 @@
+name: corporate
+extends: default
+
+colors:
+  primary: "#2563EB"
+  secondary: "#475569"
+  background: "#FFFFFF"
+  surface: "#F8FAFC"
+  text: "#0F172A"
+  muted: "#64748B"
+  accent: "#F59E0B"
+  border: "#E2E8F0"
+  code_background: "#0F172A"
+
+fonts:
+  heading:
+    family: "Aptos Display"
+    fallback:
+      - "Arial"
+      - "sans-serif"
+    weight: bold
+  body:
+    family: "Aptos"
+    fallback:
+      - "Arial"
+      - "sans-serif"
+    weight: normal
+  code:
+    family: "Cascadia Code"
+    fallback:
+      - "Consolas"
+      - "monospace"
+    weight: normal
+
+# typography, spacing, slide dimensions, and elements are intentionally omitted —
+# they are inherited unchanged from `default` (GUIDE.md §7.2: "a child theme should
+# override only the properties it needs").

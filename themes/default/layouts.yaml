@@ -1,0 +1,209 @@
+# Layout definitions for the "default" theme (GUIDE.md §8), validated against this
+# theme's slide dimensions (theme.yaml: 13.333in x 7.5in, 16:9). Coordinates are
+# inches, matching theme.slide's unit (ARCHITECTURE.md §3).
+#
+# The 12 initial layouts GUIDE.md §8 lists by name. This is a real, loadable fixture
+# (same precedent as Phase 2 shipping a real themes/default/theme.yaml) — authoring
+# the equivalent layouts.yaml for the other five built-in themes is Phase 8's job
+# (ROADMAP.md), not this one's.
+layouts:
+  title:
+    regions:
+      - name: title
+        x: 0.8
+        y: 2.0
+        width: 11.7
+        height: 1.5
+        align:
+          horizontal: center
+      - name: subtitle
+        x: 0.8
+        y: 3.8
+        width: 10.0
+        height: 1.0
+        align:
+          horizontal: center
+
+  title-content:
+    regions:
+      - name: title
+        x: 0.8
+        y: 0.5
+        width: 11.7
+        height: 1.2
+      - name: content
+        x: 0.8
+        y: 2.0
+        width: 11.7
+        height: 5.0
+        padding: 0.2
+
+  section-divider:
+    regions:
+      - name: title
+        x: 1.5
+        y: 3.0
+        width: 10.3
+        height: 1.5
+        align:
+          horizontal: center
+          vertical: center
+
+  two-columns:
+    regions:
+      - name: left
+        x: 0.6
+        y: 1.5
+        width: 5.8
+        height: 5.2
+        padding: 0.2
+      - name: right
+        x: 6.9
+        y: 1.5
+        width: 5.8
+        height: 5.2
+        padding: 0.2
+
+  three-columns:
+    regions:
+      - name: column-1
+        x: 0.5
+        y: 1.5
+        width: 3.9
+        height: 5.2
+        padding: 0.15
+      - name: column-2
+        x: 4.7
+        y: 1.5
+        width: 3.9
+        height: 5.2
+        padding: 0.15
+      - name: column-3
+        x: 8.9
+        y: 1.5
+        width: 3.9
+        height: 5.2
+        padding: 0.15
+
+  image-focus:
+    regions:
+      - name: title
+        x: 0.8
+        y: 0.4
+        width: 11.7
+        height: 0.9
+      - name: image
+        x: 1.5
+        y: 1.5
+        width: 10.3
+        height: 5.3
+        align:
+          horizontal: center
+          vertical: center
+
+  image-text:
+    regions:
+      - name: image
+        x: 0.6
+        y: 1.5
+        width: 5.8
+        height: 5.2
+        align:
+          horizontal: center
+          vertical: center
+      - name: text
+        x: 6.9
+        y: 1.5
+        width: 5.8
+        height: 5.2
+        padding: 0.2
+
+  code-focus:
+    regions:
+      - name: title
+        x: 0.8
+        y: 0.4
+        width: 11.7
+        height: 0.9
+      - name: code
+        x: 0.8
+        y: 1.5
+        width: 11.7
+        height: 5.2
+        padding: 0.2
+
+  quote:
+    regions:
+      - name: quote
+        x: 2.0
+        y: 2.3
+        width: 9.3
+        height: 2.0
+        align:
+          horizontal: center
+          vertical: center
+      - name: attribution
+        x: 2.0
+        y: 4.5
+        width: 9.3
+        height: 0.7
+        align:
+          horizontal: end
+
+  comparison:
+    regions:
+      - name: left-title
+        x: 0.6
+        y: 1.0
+        width: 5.8
+        height: 0.6
+      - name: left-content
+        x: 0.6
+        y: 1.7
+        width: 5.8
+        height: 5.0
+        padding: 0.15
+      - name: right-title
+        x: 6.9
+        y: 1.0
+        width: 5.8
+        height: 0.6
+      - name: right-content
+        x: 6.9
+        y: 1.7
+        width: 5.8
+        height: 5.0
+        padding: 0.15
+
+  architecture:
+    regions:
+      - name: title
+        x: 0.8
+        y: 0.4
+        width: 11.7
+        height: 0.9
+      - name: diagram
+        x: 1.0
+        y: 1.5
+        width: 11.3
+        height: 5.3
+        align:
+          horizontal: center
+          vertical: center
+
+  closing:
+    regions:
+      - name: title
+        x: 1.5
+        y: 2.8
+        width: 10.3
+        height: 1.2
+        align:
+          horizontal: center
+      - name: subtitle
+        x: 1.5
+        y: 4.2
+        width: 10.3
+        height: 0.8
+        align:
+          horizontal: center

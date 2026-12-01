@@ -1,0 +1,397 @@
+use std::path::PathBuf;
+
+use image::{DynamicImage, RgbImage};
+use mdcv_assets::AssetRegistry;
+use mdcv_core::ir::{
+    Block, BlockNode, ColumnAlignment, DirectiveBlock, Document, DocumentMetadata, ImageRef,
+    MermaidDiagram, Slide, SlideMetadata, TableBlock,
+};
+use mdcv_theme::{load_theme, FsThemeSource, Theme};
+use tempfile::TempDir;
+
+use crate::document::render;
+use crate::escape::escape;
+use crate::mermaid::{DiagramPrerenderer, MermaidPrerenderer};
+use crate::nav;
+use crate::options::{OutputMode, RenderContext};
+
+fn node(block: Block) -> BlockNode {
+    BlockNode {
+        id: 0,
+        span: 0..0,
+        block,
+    }
+}
+
+fn slide(blocks: Vec<BlockNode>) -> Slide {
+    Slide {
+        id: 0,
+        span: 0..0,
+        metadata: SlideMetadata { number: 1 },
+        blocks,
+        speaker_notes: Vec::new(),
+    }
+}
+
+fn single_slide_document(blocks: Vec<BlockNode>) -> Document {
+    Document {
+        metadata: DocumentMetadata::default(),
+        slides: vec![slide(blocks)],
+    }
+}
+
+fn default_theme() -> Theme {
+    let themes_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../themes");
+    let source = FsThemeSource::new(vec![themes_dir]);
+    load_theme(&source, "default").unwrap()
+}
+
+fn write_test_png(dir: &std::path::Path, name: &str) -> PathBuf {
+    let path = dir.join(name);
+    DynamicImage::ImageRgb8(RgbImage::new(8, 4))
+        .save_with_format(&path, image::ImageFormat::Png)
+        .unwrap();
+    path
+}
+
+#[test]
+fn renders_heading_and_paragraph_as_semantic_html() {
+    let doc = mdcv_core::parse("# Title\n\nHello world.\n").unwrap();
+    let theme = default_theme();
+    let dir = TempDir::new().unwrap();
+    let mut registry = AssetRegistry::new();
+    let ctx = RenderContext {
+        markdown_dir: dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: None,
+    };
+
+    let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
+
+    assert!(site.html.contains("<h1>Title</h1>"));
+    assert!(site.html.contains("<p>Hello world.</p>"));
+}
+
+#[test]
+fn css_variables_trace_back_to_theme_tokens() {
+    let theme = default_theme();
+    let css = crate::css::generate(&theme);
+    assert!(css.contains(&format!("--mdcv-color-primary: {};", theme.colors.primary)));
+    assert!(css.contains(&format!(
+        "--mdcv-slide-width: {}px;",
+        theme.slide.width * 96.0
+    )));
+}
+
+#[test]
+fn named_font_weights_normalize_to_valid_css() {
+    // themes/default/theme.yaml uses `weight: semibold` for h3 — not a valid CSS
+    // font-weight keyword on its own; the browser would silently drop the
+    // declaration and fall back to an unstyled weight.
+    let theme = default_theme();
+    assert_eq!(theme.typography.h3.weight, "semibold");
+    let css = crate::css::generate(&theme);
+    assert!(css.contains("--mdcv-weight-h3: 600;"));
+    assert!(!css.contains("--mdcv-weight-h3: semibold;"));
+    // Standard CSS keywords pass through unchanged.
+    assert!(css.contains("--mdcv-weight-h1: bold;"));
+}
+
+#[test]
+fn escapes_special_characters_in_text() {
+    assert_eq!(
+        escape("<script>a & b</script>"),
+        "&lt;script&gt;a &amp; b&lt;/script&gt;"
+    );
+}
+
+#[test]
+fn highlights_known_language_with_scope_classes() {
+    let doc = mdcv_core::parse("```rust\nfn main() {}\n```\n").unwrap();
+    let theme = default_theme();
+    let dir = TempDir::new().unwrap();
+    let mut registry = AssetRegistry::new();
+    let ctx = RenderContext {
+        markdown_dir: dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: None,
+    };
+
+    let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
+
+    assert!(site.html.contains(r#"<pre class="mdcv-code-block">"#));
+    assert!(site.html.contains("<span class="));
+    assert!(site.html.contains("fn"));
+}
+
+#[test]
+fn unknown_language_falls_back_to_plain_escaped_code() {
+    let doc = mdcv_core::parse("```not-a-real-language\n<tag>\n```\n").unwrap();
+    let theme = default_theme();
+    let dir = TempDir::new().unwrap();
+    let mut registry = AssetRegistry::new();
+    let ctx = RenderContext {
+        markdown_dir: dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: None,
+    };
+
+    let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
+
+    assert!(site.html.contains("&lt;tag&gt;"));
+}
+
+#[test]
+fn asset_based_mode_copies_image_bytes_and_references_relative_path() {
+    let markdown_dir = TempDir::new().unwrap();
+    write_test_png(markdown_dir.path(), "logo.png");
+    let doc = single_slide_document(vec![node(Block::Image(ImageRef {
+        source: "logo.png".to_string(),
+        alt: "Logo".to_string(),
+        title: Some("Our logo".to_string()),
+    }))]);
+    let theme = default_theme();
+    let mut registry = AssetRegistry::new();
+    let ctx = RenderContext {
+        markdown_dir: markdown_dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::AssetBased,
+        mermaid_renderer: None,
+    };
+
+    let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
+
+    assert!(site.html.contains(r#"src="assets/images/0.png""#));
+    assert!(site.html.contains(r#"width="8" height="4""#));
+    assert!(site.html.contains("<figcaption>Our logo</figcaption>"));
+    let image_file = site
+        .files
+        .iter()
+        .find(|f| f.path == "assets/images/0.png")
+        .expect("image file emitted");
+    assert!(!image_file.bytes.is_empty());
+}
+
+#[test]
+fn standalone_mode_embeds_image_as_data_uri() {
+    let markdown_dir = TempDir::new().unwrap();
+    write_test_png(markdown_dir.path(), "logo.png");
+    let doc = single_slide_document(vec![node(Block::Image(ImageRef {
+        source: "logo.png".to_string(),
+        alt: "Logo".to_string(),
+        title: None,
+    }))]);
+    let theme = default_theme();
+    let mut registry = AssetRegistry::new();
+    let ctx = RenderContext {
+        markdown_dir: markdown_dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: None,
+    };
+
+    let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
+
+    assert!(site.html.contains(r#"src="data:image/png;base64,"#));
+    assert!(site.files.is_empty());
+}
+
+#[test]
+fn mermaid_without_prerenderer_falls_back_to_client_side_rendering() {
+    let doc = single_slide_document(vec![node(Block::MermaidDiagram(MermaidDiagram {
+        source: "graph TD; A-->B;".to_string(),
+        title: None,
+    }))]);
+    let theme = default_theme();
+    let dir = TempDir::new().unwrap();
+    let mut registry = AssetRegistry::new();
+    let ctx = RenderContext {
+        markdown_dir: dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: None,
+    };
+
+    let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
+
+    assert!(site
+        .html
+        .contains(r#"<pre class="mermaid mdcv-mermaid-pending">"#));
+    assert!(site.html.contains("graph TD; A--&gt;B;"));
+    assert!(site.html.contains("mermaid@11.4.1"));
+}
+
+struct StaticSvgPrerenderer;
+impl MermaidPrerenderer for StaticSvgPrerenderer {
+    fn render(&self, _source: &str) -> Result<Option<String>, mdcv_diagram::DiagramError> {
+        Ok(Some("<svg><rect/></svg>".to_string()))
+    }
+}
+
+#[test]
+fn mermaid_with_prerenderer_embeds_returned_svg_and_skips_client_fallback() {
+    let doc = single_slide_document(vec![node(Block::MermaidDiagram(MermaidDiagram {
+        source: "graph TD; A-->B;".to_string(),
+        title: None,
+    }))]);
+    let theme = default_theme();
+    let dir = TempDir::new().unwrap();
+    let mut registry = AssetRegistry::new();
+    let prerenderer = StaticSvgPrerenderer;
+    let ctx = RenderContext {
+        markdown_dir: dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: Some(&prerenderer),
+    };
+
+    let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
+
+    assert!(site
+        .html
+        .contains(r#"<figure class="mdcv-diagram"><svg><rect/></svg></figure>"#));
+    assert!(!site.html.contains("mermaid@11.4.1"));
+}
+
+/// End-to-end through the real Phase 6 wiring: `mdcv_diagram::MmdcBackend` (pointed
+/// at the test fixture script, not a real `mmdc` — see `mdcv-diagram`'s own test
+/// suite for why) + `DiagramCache` + `DiagramPrerenderer`, proving the adapter this
+/// phase added actually produces inline SVG through `mdcv-render-html`'s public
+/// `render()` entry point, not just through a hand-written mock trait impl.
+#[test]
+fn mermaid_renders_through_the_real_diagram_backend_adapter() {
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../mdcv-diagram/tests/fixtures/fake-mmdc.sh");
+    let backend = mdcv_diagram::MmdcBackend::new().with_executable(fixture.display().to_string());
+    let cache_dir = TempDir::new().unwrap();
+    let cache = mdcv_diagram::DiagramCache::new(cache_dir.path());
+    let prerenderer = DiagramPrerenderer::new(&backend, cache);
+
+    let doc = single_slide_document(vec![node(Block::MermaidDiagram(MermaidDiagram {
+        source: "graph TD; A-->B;".to_string(),
+        title: None,
+    }))]);
+    let theme = default_theme();
+    let dir = TempDir::new().unwrap();
+    let mut registry = AssetRegistry::new();
+    let ctx = RenderContext {
+        markdown_dir: dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: Some(&prerenderer),
+    };
+
+    let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
+
+    assert!(site.html.contains(r#"<figure class="mdcv-diagram"><svg"#));
+    assert!(!site
+        .html
+        .contains(r#"<pre class="mermaid mdcv-mermaid-pending">"#));
+    assert!(!site.html.contains("mermaid@11.4.1"));
+}
+
+#[test]
+fn table_renders_column_alignment() {
+    let table = TableBlock {
+        alignments: vec![
+            ColumnAlignment::Left,
+            ColumnAlignment::Center,
+            ColumnAlignment::Right,
+        ],
+        header: vec![
+            vec![mdcv_core::ir::Inline::Text("A".to_string())],
+            vec![mdcv_core::ir::Inline::Text("B".to_string())],
+            vec![mdcv_core::ir::Inline::Text("C".to_string())],
+        ],
+        rows: vec![],
+    };
+    let doc = single_slide_document(vec![node(Block::Table(table))]);
+    let theme = default_theme();
+    let dir = TempDir::new().unwrap();
+    let mut registry = AssetRegistry::new();
+    let ctx = RenderContext {
+        markdown_dir: dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: None,
+    };
+
+    let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
+
+    assert!(site.html.contains(r#"<th style="text-align:left">A</th>"#));
+    assert!(site
+        .html
+        .contains(r#"<th style="text-align:center">B</th>"#));
+    assert!(site.html.contains(r#"<th style="text-align:right">C</th>"#));
+}
+
+#[test]
+fn ordered_list_with_custom_start_renders_start_attribute() {
+    let doc = mdcv_core::parse("3. third\n4. fourth\n").unwrap();
+    let theme = default_theme();
+    let dir = TempDir::new().unwrap();
+    let mut registry = AssetRegistry::new();
+    let ctx = RenderContext {
+        markdown_dir: dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: None,
+    };
+
+    let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
+
+    assert!(site.html.contains(r#"<ol start="3">"#));
+}
+
+#[test]
+fn unrecognized_directive_is_rendered_as_a_visible_marker_not_dropped() {
+    let doc = single_slide_document(vec![node(Block::Directive(DirectiveBlock {
+        name: "callout".to_string(),
+        args: "warning".to_string(),
+        body: vec![],
+        source: "::: callout warning\ntext\n:::".to_string(),
+    }))]);
+    let theme = default_theme();
+    let dir = TempDir::new().unwrap();
+    let mut registry = AssetRegistry::new();
+    let ctx = RenderContext {
+        markdown_dir: dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: None,
+    };
+
+    let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
+
+    assert!(site.html.contains("mdcv-unrecognized-directive"));
+    assert!(site.html.contains("callout"));
+}
+
+#[test]
+fn navigation_controls_are_omitted_for_a_single_slide_document() {
+    assert_eq!(nav::controls(1), "");
+    assert!(!nav::controls(2).is_empty());
+}
+
+#[test]
+fn multi_slide_document_renders_one_section_per_slide() {
+    let doc = mdcv_core::parse("# One\n\n---\n\n# Two\n").unwrap();
+    let theme = default_theme();
+    let dir = TempDir::new().unwrap();
+    let mut registry = AssetRegistry::new();
+    let ctx = RenderContext {
+        markdown_dir: dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: None,
+    };
+
+    let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
+
+    assert!(site.html.contains(r#"data-index="0""#));
+    assert!(site.html.contains(r#"data-index="1""#));
+    assert!(site.html.contains(r#"class="mdcv-controls""#));
+}

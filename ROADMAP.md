@@ -1,0 +1,36 @@
+# Kế hoạch triển khai theo phase của mdcv
+
+Thứ tự phase bám theo `GUIDE.md` §19, không thay đổi — nghiên cứu Phase 0 không cho
+thấy lý do để sắp xếp lại hay gộp phase. Mỗi phase dưới đây liệt kê deliverable cụ thể
+đầu tiên theo các crate/quyết định đã chốt trong `ARCHITECTURE.md`, cùng checkpoint
+phải báo cáo trước khi chuyển sang phase tiếp theo (theo quy tắc làm việc 2 của GUIDE:
+giải thích ngắn gọn thiết kế trước khi triển khai; quy tắc 18: không tự ý chuyển phase
+mà không review).
+
+| Phase | Deliverable | Phụ thuộc ADR/quyết định |
+|---|---|---|
+| 0 | Báo cáo nghiên cứu, ADR, đề xuất kiến trúc này (hiện tại) | — |
+| 1 | Khung Cargo workspace; parser của `mdcv-core` (pulldown-cmark) xây Document IR theo §2; frontmatter, ranh giới slide, node ảnh, node Mermaid; chẩn đoán parser + test | ADR-0001 |
+| 2 | `mdcv-theme`: kiểu dữ liệu schema YAML, loader (serde_norway), validator, resolver inheritance, theme mặc định | ADR-0002 |
+| 3 | `mdcv-assets`: resolve, load ảnh local, nhận diện định dạng (image/usvg/imagesize), registry, dedup, cache, test an toàn path | §5 quyết định ảnh/SVG |
+| 4 | `mdcv-render-html`: output HTML, sinh CSS từ theme token, font, layout cơ bản, navigation, render ảnh, SVG Mermaid pre-render | phụ thuộc Phase 1–3 |
+| 5 | `mdcv-layout`: registry, named region, validate, content fitting, overflow, fallback | §4 quyết định layout |
+| 6 | `mdcv-diagram`: trait `DiagramRenderer`, backend mmdc, output SVG/PNG, cache, tích hợp HTML, test tích hợp (cần `mmdc` trong CI) | ADR-0004 |
+| 7 | `mdcv-render-pptx`: bộ sinh package OOXML tự xây, module chuyển đổi đơn vị EMU, slide, text/shape/table editable, tích hợp theme+layout, nhúng Mermaid, relationship ảnh, chẩn đoán overflow | ADR-0003 (phase lớn nhất — chia nhỏ phạm vi theo rủi ro 1 ở ARCHITECTURE.md §8) |
+| 8 | Các theme có sẵn (default, corporate, minimal, dark, editorial, startup), mỗi theme kèm `theme.yaml` + `layouts.yaml` + README + preview, không chứa branding bên thứ ba nào | §3/§4 quyết định |
+| 9 | `mdcv-cli` (clap v4 derive), bộ tài liệu đầy đủ (§18), benchmark, pipeline visual regression (LibreOffice headless → PDF → ảnh), chuẩn bị release | tất cả phase trước |
+
+## Checkpoint báo cáo (mỗi phase, theo GUIDE §20)
+
+- Đã triển khai gì, file nào bị đụng tới.
+- Các quyết định thiết kế phát sinh trong lúc triển khai mà chưa có ADR nào chốt sẵn.
+- Dependency nào được thêm và vì sao.
+- Test đã chạy và kết quả (`cargo fmt`, `cargo clippy`, `cargo test`).
+- Giới hạn/hạn chế đã biết.
+- Xin xác nhận trước khi bắt đầu phase tiếp theo.
+
+## Definition of Done
+
+Theo dõi theo đúng `GUIDE.md` §21, không nhắc lại ở đây để tránh có hai nguồn sự thật
+khác nhau. Một phase chưa được coi là "xong" cho đến khi các mục liên quan ở §21 có
+thể thỏa mãn được, dù danh sách đầy đủ chỉ thực sự đóng lại ở Phase 9.

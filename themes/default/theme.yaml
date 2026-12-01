@@ -1,0 +1,71 @@
+name: default
+version: 1
+
+colors:
+  primary: "#1F2933"
+  secondary: "#52606D"
+  background: "#FFFFFF"
+  surface: "#F5F7FA"
+  text: "#102A43"
+  muted: "#829AB1"
+  accent: "#1F2933"
+  border: "#D9E2EC"
+  code_background: "#102A43"
+
+fonts:
+  heading:
+    family: "Arial"
+    fallback:
+      - "Helvetica"
+      - "sans-serif"
+    weight: bold
+  body:
+    family: "Arial"
+    fallback:
+      - "Helvetica"
+      - "sans-serif"
+    weight: normal
+  code:
+    family: "Consolas"
+    fallback:
+      - "Courier New"
+      - "monospace"
+    weight: normal
+
+typography:
+  h1:
+    size: 36
+    weight: bold
+    line_height: 1.2
+  h2:
+    size: 28
+    weight: bold
+    line_height: 1.3
+  h3:
+    size: 22
+    weight: semibold
+    line_height: 1.4
+  body:
+    size: 18
+    weight: normal
+    line_height: 1.5
+
+spacing:
+  paragraph: 12
+  heading: 20
+  section: 32
+
+slide:
+  width: 13.333
+  height: 7.5
+  padding: 0.6
+  background: "#FFFFFF"
+
+elements:
+  bullet:
+    color: "#1F2933"
+  page_number:
+    enabled: true
+    color: "#829AB1"
+
+assets: {}

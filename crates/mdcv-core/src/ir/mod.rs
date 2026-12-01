@@ -1,0 +1,173 @@
+//! Renderer-independent Document IR (GUIDE.md §6).
+//!
+//! Binary asset data never lives here — [`ImageRef`] and [`MermaidDiagram`] hold the
+//! raw source text as written in the Markdown; resolving that into an `AssetId`
+//! against a registry is `mdcv-assets`' job (Phase 3), not the parser's.
+
+use std::ops::Range;
+
+/// A stable identifier assigned to IR nodes during parsing, in source order.
+///
+/// Stable means: re-parsing the same source produces the same IDs. It does **not**
+/// mean stable across edits to the source — that would require diffing, which is out
+/// of scope for Phase 1.
+pub type NodeId = u64;
+
+/// Byte offset range into the original Markdown source, for diagnostics.
+pub type Span = Range<usize>;
+
+/// Document-level metadata parsed from YAML frontmatter (GUIDE.md §2.1).
+///
+/// Only the keys mdcv itself interprets at the core level (`title`, `theme`) are
+/// pulled out as typed fields. Everything else is kept in `raw` rather than guessed
+/// at, since validating theme-specific keys is `mdcv-theme`'s job (Phase 2), not the
+/// parser's — this avoids the core IR depending on the theme schema.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DocumentMetadata {
+    pub title: Option<String>,
+    pub theme: Option<String>,
+    pub raw: Option<serde_norway::Mapping>,
+}
+
+/// A full parsed document.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Document {
+    pub metadata: DocumentMetadata,
+    pub slides: Vec<Slide>,
+}
+
+/// Per-slide metadata.
+///
+/// `layout`/`background`/per-slide overrides from GUIDE.md §6.4 require a directive
+/// grammar (`::: layout ...`) that Phase 1 does not implement yet (GUIDE's own Phase 1
+/// scope lists frontmatter, slide boundaries, image/Mermaid nodes — not directives).
+/// Only the position-derived slide number is populated for now; the struct is kept
+/// (rather than inlined as a bare `u32`) so adding `layout`/`background` later is an
+/// additive change, not a breaking one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlideMetadata {
+    /// 1-based position of this slide in the document.
+    pub number: u32,
+}
+
+/// A slide: the content between two top-level thematic breaks (GUIDE.md §6.4).
+///
+/// A document with no top-level `---` separator is a single slide containing the
+/// whole document — this is also the representation an HTML renderer uses for
+/// non-presentation ("flowing document") output, so there is deliberately no separate
+/// parallel "section" structure duplicating the same content (avoids the premature
+/// abstraction the ARCHITECTURE.md draft sketch had flagged as illustrative only).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Slide {
+    pub id: NodeId,
+    pub span: Span,
+    pub metadata: SlideMetadata,
+    pub blocks: Vec<BlockNode>,
+    /// Speaker notes. Always empty until a notes directive grammar is defined;
+    /// kept as a field now because GUIDE.md §6.1/§6.4 require the IR to be able to
+    /// represent speaker notes at all, not because extraction is implemented.
+    pub speaker_notes: Vec<BlockNode>,
+}
+
+/// A block-level node with its id and source span attached.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlockNode {
+    pub id: NodeId,
+    pub span: Span,
+    pub block: Block,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Block {
+    Heading {
+        level: u8,
+        inline: Vec<Inline>,
+    },
+    Paragraph(Vec<Inline>),
+    List {
+        ordered: bool,
+        /// Starting number for an ordered list (`Some(1)` for a plain `1.`).
+        start: Option<u64>,
+        items: Vec<Vec<BlockNode>>,
+    },
+    Table(TableBlock),
+    CodeBlock {
+        lang: Option<String>,
+        source: String,
+    },
+    Blockquote(Vec<BlockNode>),
+    Image(ImageRef),
+    MermaidDiagram(MermaidDiagram),
+    ThematicBreak,
+    /// A `::: name args` ... `:::` container directive.
+    ///
+    /// No parser currently produces this variant — detecting this non-standard
+    /// container syntax is deliberately deferred past Phase 1 (GUIDE.md §9 asks for a
+    /// documented grammar and diagnostics for malformed input, which is real design
+    /// work, not a one-line addition). The variant exists now so the IR shape does
+    /// not need to change, breaking every consumer, once directive parsing lands.
+    Directive(DirectiveBlock),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Inline {
+    Text(String),
+    Strong(Vec<Inline>),
+    Emphasis(Vec<Inline>),
+    Code(String),
+    Link {
+        target: String,
+        title: Option<String>,
+        inline: Vec<Inline>,
+    },
+    Image(ImageRef),
+    SoftBreak,
+    HardBreak,
+}
+
+/// An image reference as written in the source.
+///
+/// `source` is the raw path/URL exactly as it appeared in the Markdown. Resolving it
+/// against the Markdown file's directory, validating it exists, and reading its
+/// dimensions are `mdcv-assets` responsibilities (Phase 3, GUIDE.md §10.2) — the
+/// parser must not touch the filesystem.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImageRef {
+    pub source: String,
+    pub alt: String,
+    pub title: Option<String>,
+}
+
+/// A Mermaid code fence, preserved verbatim (GUIDE.md §11.5).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MermaidDiagram {
+    pub source: String,
+    /// No frontmatter/info-string syntax for a per-diagram title is defined yet;
+    /// always `None` until one is.
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColumnAlignment {
+    None,
+    Left,
+    Center,
+    Right,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TableBlock {
+    pub alignments: Vec<ColumnAlignment>,
+    pub header: Vec<Vec<Inline>>,
+    pub rows: Vec<Vec<Vec<Inline>>>,
+}
+
+/// Raw, unparsed custom directive. See [`Block::Directive`] for why no parser
+/// produces this yet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DirectiveBlock {
+    pub name: String,
+    pub args: String,
+    pub body: Vec<BlockNode>,
+    pub source: String,
+}

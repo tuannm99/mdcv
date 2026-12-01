@@ -1,0 +1,78 @@
+//! Fully resolved theme: every field populated, ready for a renderer to consume.
+//!
+//! Produced only by [`crate::loader::load_theme`] finalizing a merged inheritance
+//! chain — there is no public way to construct one with missing data, which is the
+//! point: by the time a renderer sees a [`Theme`], validation has already happened.
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Theme {
+    pub name: String,
+    pub version: u32,
+    pub colors: Colors,
+    pub fonts: Fonts,
+    pub typography: Typography,
+    pub spacing: Spacing,
+    pub slide: Slide,
+    pub elements: serde_norway::Mapping,
+    pub assets: serde_norway::Mapping,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Colors {
+    pub primary: String,
+    pub secondary: String,
+    pub background: String,
+    pub surface: String,
+    pub text: String,
+    pub muted: String,
+    pub accent: String,
+    pub border: String,
+    pub code_background: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Fonts {
+    pub heading: FontSpec,
+    pub body: FontSpec,
+    pub code: FontSpec,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FontSpec {
+    pub family: String,
+    pub fallback: Vec<String>,
+    pub weight: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Typography {
+    pub h1: TypeStyle,
+    pub h2: TypeStyle,
+    pub h3: TypeStyle,
+    pub body: TypeStyle,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TypeStyle {
+    /// Points.
+    pub size: f32,
+    pub weight: String,
+    pub line_height: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Spacing {
+    /// Points.
+    pub paragraph: f32,
+    pub heading: f32,
+    pub section: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Slide {
+    /// Inches.
+    pub width: f32,
+    pub height: f32,
+    pub padding: f32,
+    pub background: String,
+}

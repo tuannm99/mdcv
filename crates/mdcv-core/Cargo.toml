@@ -1,0 +1,13 @@
+[package]
+name = "mdcv-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Markdown parser and renderer-independent Document IR for mdcv"
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+serde_norway.workspace = true
+pulldown-cmark.workspace = true

@@ -1,0 +1,15 @@
+pub mod error;
+mod inheritance;
+mod loader;
+mod resolved;
+mod resolver;
+pub mod schema;
+mod validation;
+
+pub use error::{ThemeError, ThemeResult};
+pub use loader::{FsThemeSource, MemoryThemeSource, ThemeSource};
+pub use resolved::{Colors, FontSpec, Fonts, Slide, Spacing, Theme, TypeStyle, Typography};
+pub use resolver::load_theme;
+
+#[cfg(test)]
+mod tests;

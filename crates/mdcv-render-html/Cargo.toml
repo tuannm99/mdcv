@@ -1,0 +1,20 @@
+[package]
+name = "mdcv-render-html"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "HTML renderer for mdcv: CSS from theme tokens, basic slide layout, navigation, image/code/Mermaid rendering"
+
+[dependencies]
+mdcv-core = { path = "../mdcv-core" }
+mdcv-theme = { path = "../mdcv-theme" }
+mdcv-assets = { path = "../mdcv-assets" }
+mdcv-diagram = { path = "../mdcv-diagram" }
+thiserror.workspace = true
+syntect.workspace = true
+base64.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+image = { version = "0.25", default-features = false, features = ["png"] }

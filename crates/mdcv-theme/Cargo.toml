@@ -1,0 +1,12 @@
+[package]
+name = "mdcv-theme"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Declarative, renderer-independent Theme Engine for mdcv"
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+serde_norway.workspace = true
