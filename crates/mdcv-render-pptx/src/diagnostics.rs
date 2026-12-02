@@ -1,0 +1,116 @@
+use std::fmt;
+
+use mdcv_core::ir::Block;
+
+use crate::selection::FALLBACK_LAYOUT;
+
+/// A non-fatal problem the caller should show to the user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Diagnostic {
+    /// Content present in the source that is missing from the generated file.
+    UnsupportedBlock { slide: u32, kind: &'static str },
+    /// The link text is kept but is not clickable.
+    LinkNotExported { slide: u32, target: String },
+    /// The slide uses the fallback layout instead of the requested one.
+    LayoutFallback {
+        slide: u32,
+        requested: String,
+        problem: LayoutProblem,
+    },
+    /// A picture cannot sit inside a line of text; it follows the paragraph.
+    InlineImageMoved { slide: u32, source: String },
+    /// [`crate::RenderOptions::markdown_dir`] is unset, so the image is missing.
+    ImageWithoutBaseDirectory { slide: u32, source: String },
+    /// [`crate::RenderOptions::mermaid`] is unset, so the diagram is missing.
+    MermaidNotConfigured { slide: u32 },
+    /// A layout was requested for a slide the document does not have.
+    UnknownSlide { slide: u32 },
+    /// Content is estimated not to fit. Nothing is truncated.
+    Overflow {
+        slide: u32,
+        region: String,
+        percent: u32,
+    },
+}
+
+impl fmt::Display for Diagnostic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnsupportedBlock { slide, kind } => write!(
+                f,
+                "slide {slide}: {kind} is not supported in PPTX and is missing from the output"
+            ),
+            Self::LinkNotExported { slide, target } => write!(
+                f,
+                "slide {slide}: link to '{target}' is kept as plain text (only http, https and mailto links are exported)"
+            ),
+            Self::LayoutFallback {
+                slide,
+                requested,
+                problem,
+            } => write!(
+                f,
+                "slide {slide}: layout '{requested}' {problem}; using '{FALLBACK_LAYOUT}'"
+            ),
+            Self::InlineImageMoved { slide, source } => write!(
+                f,
+                "slide {slide}: image '{source}' was moved below the text that contained it"
+            ),
+            Self::ImageWithoutBaseDirectory { slide, source } => write!(
+                f,
+                "slide {slide}: image '{source}' is missing from the output because no source directory was given"
+            ),
+            Self::MermaidNotConfigured { slide } => write!(
+                f,
+                "slide {slide}: a Mermaid diagram is missing from the output because no Mermaid renderer is configured"
+            ),
+            Self::UnknownSlide { slide } => {
+                write!(f, "a layout was requested for slide {slide}, which does not exist")
+            }
+            Self::Overflow {
+                slide,
+                region,
+                percent,
+            } => write!(
+                f,
+                "slide {slide}: content of region '{region}' is estimated to be {percent}% taller than the region"
+            ),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LayoutProblem {
+    NotFound,
+    /// There is no syntax yet for assigning content to regions.
+    SeveralContentRegions,
+    NoRoomForContent,
+}
+
+impl fmt::Display for LayoutProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NotFound => "does not exist",
+            Self::SeveralContentRegions => {
+                "has several content regions, which is not supported yet"
+            }
+            Self::NoRoomForContent => "has no region for this slide's content",
+        })
+    }
+}
+
+/// Exhaustive on purpose: a new IR variant must be named here before this compiles.
+pub(crate) fn block_kind(block: &Block) -> &'static str {
+    match block {
+        Block::Heading { .. } => "heading",
+        Block::Paragraph(_) => "paragraph",
+        Block::List { .. } => "list",
+        Block::Table(_) => "table",
+        Block::CodeBlock { .. } => "code block",
+        Block::Blockquote(_) => "blockquote",
+        Block::Image(_) => "image",
+        Block::MermaidDiagram(_) => "Mermaid diagram",
+        Block::ThematicBreak => "thematic break",
+        Block::Directive(_) => "directive",
+    }
+}

@@ -1,0 +1,26 @@
+[package]
+name = "mdcv-render-pptx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Editable PowerPoint (OOXML) renderer for mdcv"
+
+[dependencies]
+mdcv-assets = { path = "../mdcv-assets" }
+mdcv-core = { path = "../mdcv-core" }
+mdcv-diagram = { path = "../mdcv-diagram" }
+mdcv-layout = { path = "../mdcv-layout" }
+mdcv-theme = { path = "../mdcv-theme" }
+thiserror.workspace = true
+zip.workspace = true
+quick-xml.workspace = true
+imagesize.workspace = true
+image.workspace = true
+resvg.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+# Extra encoders, to synthesize image fixtures.
+image = { workspace = true, features = ["jpeg", "gif"] }
+serde_norway.workspace = true

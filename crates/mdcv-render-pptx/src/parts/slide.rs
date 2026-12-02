@@ -1,0 +1,150 @@
+//! Slide master, one slide layout per usable mdcv layout, and slides.
+
+use mdcv_theme::Theme;
+
+use super::presentation::FIRST_LAYOUT_ID;
+use super::shapes::{font_size, scheme_fill, slide_title, text_box, title_template, TextBox};
+use super::{graphics, pml_root, srgb};
+use crate::content::is_bold;
+use crate::model::{Segment, SlideContent};
+use crate::ooxml::xml::Element;
+use crate::placement::Placement;
+use crate::selection::Template;
+
+/// Shape id 1 belongs to the shape tree itself.
+const FIRST_SHAPE_ID: usize = 2;
+
+/// The mandatory root group of a shape tree. Shape id 1 is taken by the group, so
+/// shapes added later must start at 2.
+fn empty_shape_tree() -> Element {
+    Element::new("p:spTree")
+        .child(
+            Element::new("p:nvGrpSpPr")
+                .child(Element::new("p:cNvPr").attr("id", 1).attr("name", ""))
+                .child(Element::new("p:cNvGrpSpPr"))
+                .child(Element::new("p:nvPr")),
+        )
+        .child(Element::new("p:grpSpPr"))
+}
+
+fn inherit_color_map() -> Element {
+    Element::new("p:clrMapOvr").child(Element::new("a:masterClrMapping"))
+}
+
+/// The background lives on the master so every slide inherits it and a user can
+/// change it in one place.
+pub fn slide_master(theme: &Theme, fallback: &Template, layout_rels: &[String]) -> Element {
+    let mut tree = empty_shape_tree();
+    if let Some(region) = fallback.title {
+        tree = tree.child(title_template(FIRST_SHAPE_ID, region));
+    }
+
+    let color_map = [
+        ("bg1", "lt1"),
+        ("tx1", "dk1"),
+        ("bg2", "lt2"),
+        ("tx2", "dk2"),
+        ("accent1", "accent1"),
+        ("accent2", "accent2"),
+        ("accent3", "accent3"),
+        ("accent4", "accent4"),
+        ("accent5", "accent5"),
+        ("accent6", "accent6"),
+        ("hlink", "hlink"),
+        ("folHlink", "folHlink"),
+    ]
+    .into_iter()
+    .fold(Element::new("p:clrMap"), |map, (key, value)| {
+        map.attr(key, value)
+    });
+
+    pml_root("p:sldMaster")
+        .child(
+            Element::new("p:cSld")
+                .child(
+                    Element::new("p:bg").child(
+                        Element::new("p:bgPr")
+                            .child(Element::new("a:solidFill").child(srgb(&theme.slide.background)))
+                            .child(Element::new("a:effectLst")),
+                    ),
+                )
+                .child(tree),
+        )
+        .child(color_map)
+        .child(
+            Element::new("p:sldLayoutIdLst").children((FIRST_LAYOUT_ID..).zip(layout_rels).map(
+                |(id, rel)| {
+                    Element::new("p:sldLayoutId")
+                        .attr("id", id)
+                        .attr("r:id", rel)
+                },
+            )),
+        )
+        .child(text_styles(theme))
+}
+
+/// Defaults for text typed into placeholders in PowerPoint.
+fn text_styles(theme: &Theme) -> Element {
+    let level = |style: &mdcv_theme::TypeStyle, font: &'static str| {
+        Element::new("a:lvl1pPr").attr("algn", "l").child(
+            Element::new("a:defRPr")
+                .attr("sz", font_size(style.size))
+                .attr("b", u8::from(is_bold(&style.weight)))
+                .child(scheme_fill("tx1"))
+                .child(Element::new("a:latin").attr("typeface", font)),
+        )
+    };
+    Element::new("p:txStyles")
+        .child(Element::new("p:titleStyle").child(level(&theme.typography.h1, "+mj-lt")))
+        .child(Element::new("p:bodyStyle").child(level(&theme.typography.body, "+mn-lt")))
+        .child(Element::new("p:otherStyle"))
+}
+
+pub fn layout(template: &Template) -> Element {
+    let mut tree = empty_shape_tree();
+    if let Some(region) = template.title {
+        tree = tree.child(title_template(FIRST_SHAPE_ID, region));
+    }
+    pml_root("p:sldLayout")
+        .attr("type", "cust")
+        .attr("preserve", 1)
+        .child(
+            Element::new("p:cSld")
+                .attr("name", template.name)
+                .child(tree),
+        )
+        .child(inherit_color_map())
+}
+
+pub fn slide(
+    theme: &Theme,
+    template: &Template,
+    content: &SlideContent,
+    placement: &Placement,
+) -> Element {
+    let mut tree = empty_shape_tree();
+    let mut id = FIRST_SHAPE_ID;
+    if let Some(title) = &content.title {
+        tree = tree.child(slide_title(theme, id, title));
+        id += 1;
+    }
+    if let Some(region) = template.body {
+        for (segment, shape) in content.body.iter().zip(&placement.body) {
+            let horizontal = region.align.horizontal;
+            let boxed = |kind, paragraphs| text_box(theme, id, kind, paragraphs, shape, horizontal);
+            tree = tree.child(match segment {
+                Segment::Text(paragraphs) => boxed(TextBox::Text, paragraphs),
+                Segment::Code(paragraphs) => boxed(TextBox::Code, paragraphs),
+                Segment::Caption(paragraph) => {
+                    boxed(TextBox::Caption, std::slice::from_ref(paragraph))
+                }
+                Segment::Picture(picture) => graphics::picture(id, picture, shape.frame),
+                Segment::Table(table) => graphics::table(theme, id, table, shape.frame),
+            });
+            id += 1;
+        }
+    }
+    pml_root("p:sld")
+        .child(Element::new("p:cSld").child(tree))
+        .child(inherit_color_map())
+}
