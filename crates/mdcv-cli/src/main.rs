@@ -3,6 +3,7 @@
 
 mod args;
 mod build;
+mod diagrams;
 mod inspect;
 mod theme_cmd;
 mod themes;

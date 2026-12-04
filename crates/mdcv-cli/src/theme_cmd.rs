@@ -153,6 +153,7 @@ fn contrast_warnings(theme: &Theme) -> Vec<String> {
 
 fn validate(directories: &[std::path::PathBuf], name: &str) -> Result<(), String> {
     let theme = themes::theme(directories, name).map_err(|e| e.to_string())?;
+    crate::diagrams::options(&theme)?;
     let (_, layout_warnings) = themes::layouts(directories, name, &theme)?;
     let mut warnings = contrast_warnings(&theme);
     warnings.extend(layout_warnings.into_iter().map(
