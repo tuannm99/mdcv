@@ -286,3 +286,26 @@ fn docx_builds_and_rejects_slide_options() {
     assert!(!run(&["docx", "--layout", "quote"]).status.success());
     assert!(!run(&["pptx", "--page-breaks"]).status.success());
 }
+
+#[test]
+fn end_to_end_example_builds_and_embeds_its_images() {
+    let example = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/technical/architecture.md");
+    let dir = tempfile::tempdir().unwrap();
+    for format in ["html", "pptx", "docx"] {
+        let output = dir.path().join(format!("out.{format}"));
+        let status = std::process::Command::new(env!("CARGO_BIN_EXE_mdcv"))
+            .arg("build")
+            .arg(&example)
+            .args(["--to", format, "--no-mermaid", "--quiet", "-o"])
+            .arg(&output)
+            .status()
+            .unwrap();
+        assert!(status.success(), "{format}");
+        // Two PNGs: the output is far larger than the text alone.
+        assert!(
+            std::fs::metadata(&output).unwrap().len() > 20_000,
+            "{format}"
+        );
+    }
+}
