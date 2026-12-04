@@ -33,6 +33,8 @@ pub struct RenderContext<'a> {
     /// `None` until `mdcv-diagram` (Phase 6) supplies a real backend; see
     /// [`crate::mermaid`].
     pub mermaid_renderer: Option<&'a dyn MermaidPrerenderer>,
+    /// Used to arrange `::: <region>` blocks. Without it they stack in source order.
+    pub layouts: Option<&'a mdcv_layout::LayoutSet>,
 }
 
 /// One file the caller (eventually `mdcv-cli`, Phase 9) must write to disk alongside
@@ -50,4 +52,6 @@ pub struct RenderedSite {
     pub html: String,
     /// Empty in [`OutputMode::Standalone`] — everything is inlined into `html`.
     pub files: Vec<OutputFile>,
+    /// Problems that changed how a slide looks without losing content.
+    pub warnings: Vec<String>,
 }

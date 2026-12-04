@@ -98,5 +98,6 @@ pub struct Title {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SlideContent {
     pub title: Option<Title>,
-    pub body: Vec<Segment>,
+    /// The segments of each content region, in the template's order.
+    pub bodies: Vec<Vec<Segment>>,
 }

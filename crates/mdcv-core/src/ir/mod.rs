@@ -48,6 +48,8 @@ pub struct Document {
 pub struct SlideMetadata {
     /// 1-based position of this slide in the document.
     pub number: u32,
+    /// Set by a `::: layout <name>` line.
+    pub layout: Option<String>,
 }
 
 /// A slide: the content between two top-level thematic breaks (GUIDE.md §6.4).
@@ -99,13 +101,16 @@ pub enum Block {
     Image(ImageRef),
     MermaidDiagram(MermaidDiagram),
     ThematicBreak,
+    /// Content a `::: <name>` ... `:::` block assigns to a layout region (ADR-0007).
+    /// Only appears among a slide's top-level blocks.
+    Region {
+        name: String,
+        body: Vec<BlockNode>,
+    },
     /// A `::: name args` ... `:::` container directive.
     ///
-    /// No parser currently produces this variant — detecting this non-standard
-    /// container syntax is deliberately deferred past Phase 1 (GUIDE.md §9 asks for a
-    /// documented grammar and diagnostics for malformed input, which is real design
-    /// work, not a one-line addition). The variant exists now so the IR shape does
-    /// not need to change, breaking every consumer, once directive parsing lands.
+    /// No parser produces this variant; region and layout directives have their own
+    /// representation.
     Directive(DirectiveBlock),
 }
 

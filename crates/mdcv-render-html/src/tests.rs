@@ -27,7 +27,10 @@ fn slide(blocks: Vec<BlockNode>) -> Slide {
     Slide {
         id: 0,
         span: 0..0,
-        metadata: SlideMetadata { number: 1 },
+        metadata: SlideMetadata {
+            number: 1,
+            layout: None,
+        },
         blocks,
         speaker_notes: Vec::new(),
     }
@@ -65,6 +68,7 @@ fn renders_heading_and_paragraph_as_semantic_html() {
         asset_dirs: &[],
         output_mode: OutputMode::Standalone,
         mermaid_renderer: None,
+        layouts: None,
     };
 
     let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
@@ -117,6 +121,7 @@ fn highlights_known_language_with_scope_classes() {
         asset_dirs: &[],
         output_mode: OutputMode::Standalone,
         mermaid_renderer: None,
+        layouts: None,
     };
 
     let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
@@ -137,6 +142,7 @@ fn unknown_language_falls_back_to_plain_escaped_code() {
         asset_dirs: &[],
         output_mode: OutputMode::Standalone,
         mermaid_renderer: None,
+        layouts: None,
     };
 
     let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
@@ -160,6 +166,7 @@ fn asset_based_mode_copies_image_bytes_and_references_relative_path() {
         asset_dirs: &[],
         output_mode: OutputMode::AssetBased,
         mermaid_renderer: None,
+        layouts: None,
     };
 
     let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
@@ -191,6 +198,7 @@ fn standalone_mode_embeds_image_as_data_uri() {
         asset_dirs: &[],
         output_mode: OutputMode::Standalone,
         mermaid_renderer: None,
+        layouts: None,
     };
 
     let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
@@ -213,6 +221,7 @@ fn mermaid_without_prerenderer_falls_back_to_client_side_rendering() {
         asset_dirs: &[],
         output_mode: OutputMode::Standalone,
         mermaid_renderer: None,
+        layouts: None,
     };
 
     let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
@@ -246,6 +255,7 @@ fn mermaid_with_prerenderer_embeds_returned_svg_and_skips_client_fallback() {
         asset_dirs: &[],
         output_mode: OutputMode::Standalone,
         mermaid_renderer: Some(&prerenderer),
+        layouts: None,
     };
 
     let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
@@ -282,6 +292,7 @@ fn mermaid_renders_through_the_real_diagram_backend_adapter() {
         asset_dirs: &[],
         output_mode: OutputMode::Standalone,
         mermaid_renderer: Some(&prerenderer),
+        layouts: None,
     };
 
     let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
@@ -317,6 +328,7 @@ fn table_renders_column_alignment() {
         asset_dirs: &[],
         output_mode: OutputMode::Standalone,
         mermaid_renderer: None,
+        layouts: None,
     };
 
     let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
@@ -339,6 +351,7 @@ fn ordered_list_with_custom_start_renders_start_attribute() {
         asset_dirs: &[],
         output_mode: OutputMode::Standalone,
         mermaid_renderer: None,
+        layouts: None,
     };
 
     let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
@@ -362,6 +375,7 @@ fn unrecognized_directive_is_rendered_as_a_visible_marker_not_dropped() {
         asset_dirs: &[],
         output_mode: OutputMode::Standalone,
         mermaid_renderer: None,
+        layouts: None,
     };
 
     let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
@@ -387,6 +401,7 @@ fn multi_slide_document_renders_one_section_per_slide() {
         asset_dirs: &[],
         output_mode: OutputMode::Standalone,
         mermaid_renderer: None,
+        layouts: None,
     };
 
     let site = render(&doc, &theme, &mut registry, &ctx).unwrap();
@@ -402,6 +417,7 @@ fn render_html(markdown: &str, theme: &Theme) -> String {
         asset_dirs: &[],
         output_mode: OutputMode::Standalone,
         mermaid_renderer: None,
+        layouts: None,
     };
     let document = mdcv_core::parse(markdown).unwrap();
     render(&document, theme, &mut AssetRegistry::new(), &context)
@@ -428,4 +444,53 @@ fn highlighter_background_is_overridden_after_its_own_rules() {
     let highlighter = html.find(".code {").unwrap();
     let override_rule = html.find("pre.mdcv-code-block code.code {").unwrap();
     assert!(override_rule > highlighter);
+}
+
+fn render_with_layouts(markdown: &str) -> crate::options::RenderedSite {
+    let themes = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../themes");
+    let theme = default_theme();
+    let bounds = mdcv_layout::SlideBounds {
+        width: theme.slide.width,
+        height: theme.slide.height,
+    };
+    let source = mdcv_layout::FsLayoutSource::new(vec![themes]);
+    let layouts = mdcv_layout::load_layouts(&source, "default", bounds)
+        .unwrap()
+        .0;
+    let context = RenderContext {
+        markdown_dir: std::path::Path::new("."),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: None,
+        layouts: Some(&layouts),
+    };
+    let document = mdcv_core::parse(markdown).unwrap();
+    render(&document, &theme, &mut AssetRegistry::new(), &context).unwrap()
+}
+
+#[test]
+fn regions_become_columns_in_layout_order() {
+    let site = render_with_layouts(
+        "# T\n\n::: layout two-columns\n::: right\nsecond\n:::\n::: left\nfirst\n:::\n",
+    );
+    assert!(site.warnings.is_empty(), "{:?}", site.warnings);
+    assert_eq!(site.html.matches(r#"<div class="mdcv-row">"#).count(), 1);
+    assert!(site.html.contains(r#"<div class="mdcv-title""#));
+    assert!(site.html.find("<p>first</p>").unwrap() < site.html.find("<p>second</p>").unwrap());
+}
+
+#[test]
+fn stacked_layout_regions_get_separate_rows_and_empty_columns_are_kept() {
+    let site = render_with_layouts("::: layout comparison\n::: right-content\nr\n:::\n");
+    assert_eq!(site.html.matches(r#"<div class="mdcv-row">"#).count(), 1);
+    assert!(site.html.contains(r#"data-region="left-content""#));
+    assert!(!site.html.contains(r#"data-region="left-title""#));
+}
+
+#[test]
+fn unusable_regions_are_stacked_with_a_warning() {
+    let site = render_with_layouts("::: left\na\n:::\nb\n");
+    assert_eq!(site.warnings.len(), 1);
+    assert!(site.warnings[0].contains("no region 'left'"));
+    assert!(site.html.find("<p>a</p>").unwrap() < site.html.find("<p>b</p>").unwrap());
 }

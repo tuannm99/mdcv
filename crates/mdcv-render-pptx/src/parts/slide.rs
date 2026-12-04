@@ -128,9 +128,10 @@ pub fn slide(
         tree = tree.child(slide_title(theme, id, title));
         id += 1;
     }
-    if let Some(region) = template.body {
-        for (segment, shape) in content.body.iter().zip(&placement.body) {
-            let horizontal = region.align.horizontal;
+    let regions = template.bodies.iter().zip(&content.bodies);
+    for ((region, segments), shapes) in regions.zip(&placement.bodies) {
+        let horizontal = region.align.horizontal;
+        for (segment, shape) in segments.iter().zip(shapes) {
             let boxed = |kind, paragraphs| text_box(theme, id, kind, paragraphs, shape, horizontal);
             tree = tree.child(match segment {
                 Segment::Text(paragraphs) => boxed(TextBox::Text, paragraphs),

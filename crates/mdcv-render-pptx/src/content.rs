@@ -15,6 +15,7 @@ use crate::model::{
 };
 use crate::ooxml::package::{Relationships, HYPERLINK_REL, IMAGE_REL};
 use crate::ooxml::uri::external_uri;
+use crate::selection::Selected;
 
 /// Points of indentation per list or quote level.
 const INDENT: f32 = 24.0;
@@ -79,13 +80,11 @@ impl<'a> ContentBuilder<'a> {
         }
     }
 
-    /// With `take_title`, a heading that opens the slide becomes its title;
-    /// everything else is body.
-    pub fn build(mut self, slide: &Slide, take_title: bool) -> PptxResult<SlideContent> {
-        let mut blocks = slide.blocks.as_slice();
+    /// Builds what `selected` puts on `slide`.
+    pub fn build(mut self, slide: &Slide, selected: &Selected) -> PptxResult<SlideContent> {
         let mut title = None;
-        if let Some((first, rest)) = blocks.split_first().filter(|_| take_title) {
-            if let Block::Heading { level, inline } = &first.block {
+        if let Some(node) = selected.title {
+            if let Block::Heading { level, inline } = &node.block {
                 let mut paragraph = self.heading(*level, inline, Context::default());
                 // Its position comes from the title region alone.
                 paragraph.space_before = 0.0;
@@ -95,19 +94,19 @@ impl<'a> ContentBuilder<'a> {
                 for _ in std::mem::take(&mut self.pending_images) {
                     self.unsupported("image in the slide title");
                 }
-                blocks = rest;
             }
         }
-        for node in blocks {
-            self.block(node, Context::default())?;
+        let mut bodies = Vec::with_capacity(selected.bodies.len());
+        for blocks in &selected.bodies {
+            for node in blocks {
+                self.block(node, Context::default())?;
+            }
+            bodies.push(std::mem::take(&mut self.segments));
         }
         for node in &slide.speaker_notes {
             self.unsupported(block_kind(&node.block));
         }
-        Ok(SlideContent {
-            title,
-            body: self.segments,
-        })
+        Ok(SlideContent { title, bodies })
     }
 
     fn block(&mut self, node: &BlockNode, context: Context) -> PptxResult<()> {
@@ -153,7 +152,9 @@ impl<'a> ContentBuilder<'a> {
                     .diagnostics
                     .push(Diagnostic::MermaidNotConfigured { slide: self.slide }),
             },
-            other @ (Block::ThematicBreak | Block::Directive(_)) => {
+            // The parser only produces regions at the top of a slide, where
+            // selection has already unwrapped them.
+            other @ (Block::ThematicBreak | Block::Region { .. } | Block::Directive(_)) => {
                 self.unsupported(block_kind(other));
             }
         }

@@ -60,6 +60,7 @@ Nếu truyền `--mmdc` mà không chạy được thì luôn là lỗi. Cache s
 
 ## Giới hạn
 
-- Layout chỉ áp dụng cho PPTX; HTML chưa dùng `mdcv-layout`.
+- `--layout` và `--slide-layout` chỉ áp dụng cho PPTX. Trong Markdown, dùng cú pháp ở
+  [regions.md](regions.md) cho cả hai output.
 - Chưa tùy chỉnh được theme, scale hay timeout của Mermaid qua dòng lệnh.
 - Chưa có cấu hình dự án.

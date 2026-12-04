@@ -11,7 +11,8 @@ pub enum Diagnostic {
     UnsupportedBlock { slide: u32, kind: &'static str },
     /// The link text is kept but is not clickable.
     LinkNotExported { slide: u32, target: String },
-    /// The slide uses the fallback layout instead of the requested one.
+    /// The slide's content went into the fallback layout in source order, because
+    /// the requested layout could not take it.
     LayoutFallback {
         slide: u32,
         requested: String,
@@ -50,7 +51,7 @@ impl fmt::Display for Diagnostic {
                 problem,
             } => write!(
                 f,
-                "slide {slide}: layout '{requested}' {problem}; using '{FALLBACK_LAYOUT}'"
+                "slide {slide}: layout '{requested}' {problem}; using '{FALLBACK_LAYOUT}' with the content in source order"
             ),
             Self::InlineImageMoved { slide, source } => write!(
                 f,
@@ -79,23 +80,23 @@ impl fmt::Display for Diagnostic {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LayoutProblem {
     NotFound,
-    /// There is no syntax yet for assigning content to regions.
-    SeveralContentRegions,
+    /// The slide has a `::: name` block the layout has no region for.
+    UnknownRegion(String),
+    /// Some content has no region to go into, for example text outside `:::` blocks
+    /// when the layout has several regions.
     NoRoomForContent,
 }
 
 impl fmt::Display for LayoutProblem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::NotFound => "does not exist",
-            Self::SeveralContentRegions => {
-                "has several content regions, which is not supported yet"
-            }
-            Self::NoRoomForContent => "has no region for this slide's content",
-        })
+        match self {
+            Self::NotFound => f.write_str("does not exist"),
+            Self::UnknownRegion(name) => write!(f, "has no region '{name}'"),
+            Self::NoRoomForContent => f.write_str("has no region for some of this slide's content"),
+        }
     }
 }
 
@@ -111,6 +112,7 @@ pub(crate) fn block_kind(block: &Block) -> &'static str {
         Block::Image(_) => "image",
         Block::MermaidDiagram(_) => "Mermaid diagram",
         Block::ThematicBreak => "thematic break",
+        Block::Region { .. } => "region",
         Block::Directive(_) => "directive",
     }
 }

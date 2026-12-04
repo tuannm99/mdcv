@@ -8,6 +8,7 @@ description = "HTML renderer for mdcv: CSS from theme tokens, basic slide layout
 
 [dependencies]
 mdcv-core = { path = "../mdcv-core" }
+mdcv-layout = { path = "../mdcv-layout" }
 mdcv-theme = { path = "../mdcv-theme" }
 mdcv-assets = { path = "../mdcv-assets" }
 mdcv-diagram = { path = "../mdcv-diagram" }

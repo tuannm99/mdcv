@@ -566,6 +566,7 @@ dependencies = [
 name = "mdcv-layout"
 version = "0.1.0"
 dependencies = [
+ "mdcv-core",
  "serde",
  "serde_norway",
  "tempfile",
@@ -581,6 +582,7 @@ dependencies = [
  "mdcv-assets",
  "mdcv-core",
  "mdcv-diagram",
+ "mdcv-layout",
  "mdcv-theme",
  "syntect",
  "tempfile",

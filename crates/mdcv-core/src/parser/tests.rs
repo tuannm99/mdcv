@@ -218,3 +218,86 @@ flowchart TD
         .iter()
         .any(|b| matches!(b.block, Block::Image(_))));
 }
+
+fn directive_error(markdown: &str) -> (usize, String) {
+    match parse(markdown) {
+        Err(crate::ParseError::InvalidDirective { line, reason }) => (line, reason),
+        other => panic!("expected a directive error, got {other:?}"),
+    }
+}
+
+fn region(block: &Block) -> (&str, &[crate::ir::BlockNode]) {
+    match block {
+        Block::Region { name, body } => (name, body),
+        other => panic!("expected a region, got {other:?}"),
+    }
+}
+
+#[test]
+fn parses_layout_and_regions_without_blank_lines() {
+    let doc =
+        parse("# T\n::: layout two-columns\n::: left\n- a\n- b\n:::\n::: right\ntext\n:::\n- c\n")
+            .unwrap();
+    let slide = &doc.slides[0];
+    assert_eq!(doc.slides.len(), 1);
+    assert_eq!(slide.metadata.layout.as_deref(), Some("two-columns"));
+    assert_eq!(slide.blocks.len(), 4);
+    let (name, body) = region(&slide.blocks[1].block);
+    assert_eq!(name, "left");
+    assert!(
+        matches!(body, [only] if matches!(&only.block, Block::List { items, .. } if items.len() == 2))
+    );
+    assert_eq!(region(&slide.blocks[2].block).0, "right");
+    assert!(matches!(slide.blocks[3].block, Block::List { .. }));
+}
+
+#[test]
+fn layout_applies_only_to_its_own_slide() {
+    let doc = parse("::: layout quote\n\na\n\n---\n\nb\n").unwrap();
+    assert_eq!(doc.slides[0].metadata.layout.as_deref(), Some("quote"));
+    assert_eq!(doc.slides[1].metadata.layout, None);
+}
+
+#[test]
+fn directive_markers_in_code_html_and_indented_lines_are_text() {
+    let doc = parse("```\n::: left\n:::\n```\n\n<div>\n:::\n</div>\n\n  ::: left\n").unwrap();
+    let blocks = &doc.slides[0].blocks;
+    assert_eq!(blocks.len(), 3);
+    assert!(
+        matches!(&blocks[0].block, Block::CodeBlock { source, .. } if source == "::: left\n:::\n")
+    );
+    assert!(blocks
+        .iter()
+        .all(|b| !matches!(b.block, Block::Region { .. })));
+}
+
+#[test]
+fn directives_keep_spans_and_reference_links() {
+    let source = "::: left\r\n[x][r]\r\n:::\r\n\r\n[r]: https://example.com\r\n";
+    let doc = parse(source).unwrap();
+    let (_, body) = region(&doc.slides[0].blocks[0].block);
+    assert_eq!(source[body[0].span.clone()].trim_end(), "[x][r]");
+    assert!(matches!(&body[0].block, Block::Paragraph(i) if matches!(i[0], Inline::Link { .. })));
+}
+
+#[test]
+fn malformed_directives_report_their_line() {
+    for (markdown, line, needle) in [
+        ("a\n\n::: left\nb\n", 3, "never closed"),
+        (":::\n", 1, "no region"),
+        ("::: left\n::: right\n:::\n", 2, "nested"),
+        ("::: left\n\n---\n\n:::\n", 1, "slide break"),
+        (":::left\n:::\n", 1, "space"),
+        (":::: left\n", 1, "space"),
+        ("::: Left\n:::\n", 1, "valid name"),
+        ("::: layout\n", 1, "layout <name>"),
+        ("::: layout a\n::: layout b\n", 2, "second"),
+        ("::: left\n::: layout a\n:::\n", 2, "inside a region"),
+        ("::: notes\n:::\n", 1, "reserved"),
+        ("::: two words\n", 1, "single region"),
+    ] {
+        let (at, reason) = directive_error(markdown);
+        assert_eq!(at, line, "{markdown:?}: {reason}");
+        assert!(reason.contains(needle), "{markdown:?}: {reason}");
+    }
+}

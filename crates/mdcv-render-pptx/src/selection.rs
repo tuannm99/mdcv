@@ -1,14 +1,13 @@
 //! Which layout each slide uses.
 //!
-//! Selection is explicit (GUIDE.md §8 defers automatic selection). The parser has no
-//! syntax for assigning content to a region yet, so the region named `title` takes
-//! the slide's leading heading and a layout may have at most one other region.
+//! Selection is explicit (GUIDE.md §8 defers automatic selection). How blocks map to
+//! regions is decided by `mdcv_layout::assign` (ADR-0007).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use mdcv_core::ir::{Block, Slide};
-use mdcv_layout::{Layout, LayoutSet, Region};
+use mdcv_core::ir::{Block, BlockNode, Slide};
+use mdcv_layout::{assign, flatten, Layout, LayoutSet, Mismatch, Region, TITLE_REGION};
 
 use crate::diagnostics::{Diagnostic, LayoutProblem};
 use crate::error::{PptxError, PptxResult};
@@ -16,7 +15,6 @@ use crate::media::Mermaid;
 
 /// Used when no layout is requested, and when the requested one cannot be used.
 pub const FALLBACK_LAYOUT: &str = "title-content";
-const TITLE_REGION: &str = "title";
 
 #[derive(Default)]
 pub struct RenderOptions<'a> {
@@ -26,48 +24,45 @@ pub struct RenderOptions<'a> {
     pub asset_dirs: Vec<PathBuf>,
     /// How to render Mermaid diagrams.
     pub mermaid: Option<Mermaid<'a>>,
-    /// Layout for every slide not listed in `slide_layouts`.
+    /// Layout for slides that neither name one nor appear in `slide_layouts`.
     pub layout: Option<String>,
     /// Per-slide layouts, keyed by 1-based slide number.
     pub slide_layouts: BTreeMap<u32, String>,
 }
 
-/// A layout split into the two roles the renderer can fill.
-#[derive(Debug, Clone, Copy)]
+/// A layout split into its title and content regions.
+#[derive(Debug, Clone)]
 pub struct Template<'a> {
     pub name: &'a str,
     pub title: Option<&'a Region>,
-    pub body: Option<&'a Region>,
+    /// The other regions, in the layout's order.
+    pub bodies: Vec<&'a Region>,
+    layout: &'a Layout,
 }
 
 impl<'a> Template<'a> {
-    /// `None` when the layout has no regions or several content regions.
+    /// `None` when the layout has no regions.
     fn new(layout: &'a Layout) -> Option<Self> {
-        let mut title = None;
-        let mut body = None;
-        for region in &layout.regions {
-            if region.name == TITLE_REGION {
-                title = Some(region);
-            } else if body.replace(region).is_some() {
-                return None;
-            }
-        }
-        (title.is_some() || body.is_some()).then_some(Self {
+        let (title, bodies): (Vec<&Region>, Vec<&Region>) = layout
+            .regions
+            .iter()
+            .partition(|region| region.name == TITLE_REGION);
+        (!layout.regions.is_empty()).then(|| Self {
             name: &layout.name,
-            title,
-            body,
+            title: title.first().copied(),
+            bodies,
+            layout,
         })
     }
+}
 
-    /// Whether every block of `slide` has somewhere to go.
-    fn holds(&self, slide: &Slide) -> bool {
-        self.body.is_some()
-            || match slide.blocks.as_slice() {
-                [] => true,
-                [only] => matches!(only.block, Block::Heading { .. }),
-                _ => false,
-            }
-    }
+/// What goes where on one slide.
+pub struct Selected<'s> {
+    /// Index into [`Templates::all`].
+    pub template: usize,
+    pub title: Option<&'s BlockNode>,
+    /// One list per entry of the template's `bodies`.
+    pub bodies: Vec<Vec<&'s BlockNode>>,
 }
 
 /// The layouts that become PowerPoint slide layouts, in a stable order.
@@ -86,7 +81,7 @@ impl<'a> Templates<'a> {
             .collect();
         let fallback = all
             .iter()
-            .position(|t| t.name == FALLBACK_LAYOUT && t.title.is_some() && t.body.is_some())
+            .position(|t| t.name == FALLBACK_LAYOUT && t.title.is_some() && t.bodies.len() == 1)
             .ok_or(PptxError::MissingFallbackLayout(FALLBACK_LAYOUT))?;
         Ok(Self { all, fallback })
     }
@@ -99,24 +94,31 @@ impl<'a> Templates<'a> {
         &self.all[self.fallback]
     }
 
-    /// Returns an index into [`Self::all`].
-    pub fn select(
+    pub fn select<'s>(
         &self,
-        layouts: &LayoutSet,
         options: &RenderOptions,
-        slide: &Slide,
+        slide: &'s Slide,
         diagnostics: &mut Vec<Diagnostic>,
-    ) -> usize {
+    ) -> Selected<'s> {
         let number = slide.metadata.number;
         let requested = options
             .slide_layouts
             .get(&number)
+            .or(slide.metadata.layout.as_ref())
             .or(options.layout.as_ref())
             .map_or(FALLBACK_LAYOUT, String::as_str);
         let problem = match self.all.iter().position(|t| t.name == requested) {
-            Some(index) if self.all[index].holds(slide) => return index,
-            Some(_) => LayoutProblem::NoRoomForContent,
-            None if layouts.get(requested).is_some() => LayoutProblem::SeveralContentRegions,
+            Some(index) => match assign(self.all[index].layout, &slide.blocks) {
+                Ok(assignment) => {
+                    return Selected {
+                        template: index,
+                        title: assignment.title,
+                        bodies: assignment.regions.into_iter().map(|r| r.1).collect(),
+                    }
+                }
+                Err(Mismatch::UnknownRegion(name)) => LayoutProblem::UnknownRegion(name),
+                Err(Mismatch::NoRoom) => LayoutProblem::NoRoomForContent,
+            },
             None => LayoutProblem::NotFound,
         };
         diagnostics.push(Diagnostic::LayoutFallback {
@@ -124,6 +126,16 @@ impl<'a> Templates<'a> {
             requested: requested.to_string(),
             problem,
         });
-        self.fallback
+        // Everything in source order; a leading heading stays the title.
+        let mut blocks = flatten(&slide.blocks);
+        let heading = blocks
+            .first()
+            .is_some_and(|node| matches!(node.block, Block::Heading { .. }));
+        let title = heading.then(|| blocks.remove(0));
+        Selected {
+            template: self.fallback,
+            title,
+            bodies: vec![blocks],
+        }
     }
 }

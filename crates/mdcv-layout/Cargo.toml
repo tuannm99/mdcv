@@ -7,6 +7,7 @@ repository.workspace = true
 description = "Layout schema, registry, and content-fitting primitives for mdcv (GUIDE.md §8)"
 
 [dependencies]
+mdcv-core = { path = "../mdcv-core" }
 thiserror.workspace = true
 serde.workspace = true
 serde_norway.workspace = true

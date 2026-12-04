@@ -14,6 +14,9 @@ pub enum ParseError {
         source: serde_norway::Error,
     },
 
+    #[error("invalid directive on line {line}: {reason}")]
+    InvalidDirective { line: usize, reason: String },
+
     #[error("malformed table at bytes {span:?}: {reason}")]
     MalformedTable { span: Range<usize>, reason: String },
 }

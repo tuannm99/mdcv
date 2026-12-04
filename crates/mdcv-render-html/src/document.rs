@@ -28,7 +28,7 @@ pub fn render(
 
     let mut slides_html = String::new();
     for (index, slide) in document.slides.iter().enumerate() {
-        let body = renderer.render_blocks(&slide.blocks)?;
+        let body = renderer.render_slide(slide)?;
         let current_class = if index == 0 { " mdcv-current" } else { "" };
         slides_html.push_str(&format!(
             r#"<section class="mdcv-slide{current_class}" data-index="{index}">{body}</section>"#
@@ -91,5 +91,9 @@ pub fn render(
         title = escape(&title),
     );
 
-    Ok(RenderedSite { html, files })
+    Ok(RenderedSite {
+        html,
+        files,
+        warnings: renderer.warnings,
+    })
 }
