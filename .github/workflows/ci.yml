@@ -48,3 +48,27 @@ jobs:
         run: cargo test --locked -p mdcv-diagram -- --ignored
       - name: Build a deck with a diagram
         run: scripts/smoke-mermaid.sh
+
+  visual:
+    name: visual validation (LibreOffice)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install LibreOffice and image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            libreoffice-impress libreoffice-writer poppler-utils imagemagick \
+            fonts-liberation fonts-dejavu
+      - run: scripts/visual.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual
+          path: |
+            target/visual/pages
+            target/visual/diff
+            target/visual/pdf-pptx
+            target/visual/pdf-docx
