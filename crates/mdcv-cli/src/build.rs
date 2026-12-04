@@ -263,6 +263,9 @@ fn check_flags(args: &BuildArgs) -> Result<(), String> {
     if layout_flags && args.to != Format::Pptx {
         return Err("--layout and --slide-layout apply to --to pptx only".to_string());
     }
+    if args.split_overflow && args.to != Format::Pptx {
+        return Err("--split-overflow applies to --to pptx only".to_string());
+    }
     if args.assets && args.to != Format::Html {
         return Err("--assets applies to --to html only".to_string());
     }
@@ -348,6 +351,7 @@ fn pptx(job: &Job) -> Result<(), String> {
         mermaid: job.mermaid(&backend),
         layout: args.layout.clone(),
         slide_layouts: args.slide_layouts.iter().cloned().collect(),
+        split_overflow: args.split_overflow,
     };
     let rendered = mdcv_render_pptx::render(&job.document, &job.theme, &layouts, &options)
         .map_err(|error| match &error {

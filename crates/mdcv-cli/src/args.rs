@@ -181,6 +181,10 @@ pub struct BuildArgs {
     #[arg(long = "slide-layout", value_name = "N=NAME", value_parser = parse_slide_layout)]
     pub slide_layouts: Vec<(u32, String)>,
 
+    /// PPTX only: continue content that does not fit on further slides.
+    #[arg(long)]
+    pub split_overflow: bool,
+
     /// DOCX only: start a new page at every `---`.
     #[arg(long)]
     pub page_breaks: bool,
@@ -228,6 +232,7 @@ impl ValidateArgs {
             layout: None,
             slide_layouts: Vec::new(),
             page_breaks: false,
+            split_overflow: false,
             no_notes: false,
             config: self.config.clone(),
             allow_remote_images: self.allow_remote_images,

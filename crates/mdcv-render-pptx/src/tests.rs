@@ -1252,3 +1252,50 @@ fn a_slide_background_overrides_color_slots_when_dark() {
         .iter()
         .any(|d| matches!(d, Diagnostic::FaintBackground { slide: 3, .. })));
 }
+
+#[test]
+fn overflowing_content_is_continued_when_asked() {
+    let list: String = (1..=60).map(|n| format!("- item {n}\n")).collect();
+    let rows: String = (1..=40).map(|n| format!("| row{n} | x |\n")).collect();
+    let markdown = format!(
+        "# Long\n\n{list}\n| head | b |\n|---|---|\n{rows}\n::: notes\nn\n:::\n\n---\n\nlast\n"
+    );
+    let document = mdcv_core::parse(&markdown).unwrap();
+    let theme = default_theme();
+    let layouts = default_layouts();
+    let options = RenderOptions {
+        split_overflow: true,
+        ..RenderOptions::default()
+    };
+    let rendered = crate::render(&document, &theme, &layouts, &options).unwrap();
+    let parts = unzip(&rendered.bytes);
+    let slides: Vec<&String> = (1..)
+        .map_while(|n| parts.get(&format!("ppt/slides/slide{n}.xml")))
+        .collect();
+    assert!(slides.len() > 3, "{}", slides.len());
+    let all: String = slides.iter().map(|s| s.as_str()).collect();
+    for n in 1..=60 {
+        assert_eq!(all.matches(&format!(">item {n}<")).count(), 1, "item {n}");
+    }
+    for n in 1..=40 {
+        assert_eq!(all.matches(&format!(">row{n}<")).count(), 1, "row {n}");
+    }
+    assert!(all.matches(">head<").count() > 1);
+    assert!(slides[1].contains(">Long<"));
+    assert_eq!(
+        parts
+            .keys()
+            .filter(|k| k.starts_with("ppt/notesSlides/slide")
+                || k.starts_with("ppt/notesSlides/notesSlide"))
+            .count(),
+        1
+    );
+    assert!(
+        !rendered
+            .diagnostics
+            .iter()
+            .any(|d| matches!(d, Diagnostic::Overflow { .. })),
+        "{:?}",
+        rendered.diagnostics
+    );
+}

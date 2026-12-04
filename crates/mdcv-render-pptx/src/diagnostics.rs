@@ -34,6 +34,8 @@ pub enum Diagnostic {
     MermaidNotConfigured { slide: u32 },
     /// A layout was requested for a slide the document does not have.
     UnknownSlide { slide: u32 },
+    /// The slide was continued on further slides.
+    Split { slide: u32, parts: usize },
     /// Content is estimated not to fit. Nothing is truncated.
     Overflow {
         slide: u32,
@@ -88,6 +90,10 @@ impl fmt::Display for Diagnostic {
             Self::MermaidNotConfigured { slide } => write!(
                 f,
                 "slide {slide}: a Mermaid diagram is missing from the output because no Mermaid renderer is configured"
+            ),
+            Self::Split { slide, parts } => write!(
+                f,
+                "slide {slide}: content did not fit and was split across {parts} slides"
             ),
             Self::UnknownSlide { slide } => {
                 write!(f, "a layout was requested for slide {slide}, which does not exist")

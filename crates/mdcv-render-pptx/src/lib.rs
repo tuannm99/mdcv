@@ -14,6 +14,7 @@ mod parts;
 mod placement;
 mod renderer;
 mod selection;
+mod split;
 #[cfg(test)]
 mod tests;
 
