@@ -1210,3 +1210,22 @@ fn the_theme_logo_is_one_picture_on_the_master() {
     assert!(parts["ppt/slideMasters/_rels/slideMaster1.xml.rels"].contains("../media/"));
     assert!(!parts["ppt/slides/slide1.xml"].contains("a:blip"));
 }
+
+#[test]
+fn headings_use_the_primary_color_and_captions_follow_their_picture() {
+    let dir = tempfile::tempdir().unwrap();
+    image::RgbImage::new(200, 100)
+        .save(dir.path().join("p.png"))
+        .unwrap();
+    let rendered = build_in(
+        &dir,
+        "# T\n\n::: image\nsrc: p.png\nalign: center\ncaption: C\n:::\n",
+    )
+    .unwrap();
+    let slide = &unzip(&rendered.bytes)["ppt/slides/slide1.xml"];
+    let title = slide.split("<a:t>T</a:t>").next().unwrap();
+    assert!(title.contains(r#"<a:schemeClr val="tx2"/>"#));
+    let caption = slide.split("<a:t>C</a:t>").next().unwrap();
+    let properties = caption.rsplit("<a:pPr").next().unwrap();
+    assert!(properties.contains(r#"algn="ctr""#));
+}

@@ -103,18 +103,18 @@ pub fn slide_master(
 
 /// Defaults for text typed into placeholders in PowerPoint.
 fn text_styles(theme: &Theme) -> Element {
-    let level = |style: &mdcv_theme::TypeStyle, font: &'static str| {
+    let level = |style: &mdcv_theme::TypeStyle, font: &'static str, color: &'static str| {
         Element::new("a:lvl1pPr").attr("algn", "l").child(
             Element::new("a:defRPr")
                 .attr("sz", font_size(style.size))
                 .attr("b", u8::from(is_bold(&style.weight)))
-                .child(scheme_fill("tx1"))
+                .child(scheme_fill(color))
                 .child(Element::new("a:latin").attr("typeface", font)),
         )
     };
     Element::new("p:txStyles")
-        .child(Element::new("p:titleStyle").child(level(&theme.typography.h1, "+mj-lt")))
-        .child(Element::new("p:bodyStyle").child(level(&theme.typography.body, "+mn-lt")))
+        .child(Element::new("p:titleStyle").child(level(&theme.typography.h1, "+mj-lt", "tx2")))
+        .child(Element::new("p:bodyStyle").child(level(&theme.typography.body, "+mn-lt", "tx1")))
         .child(Element::new("p:otherStyle"))
 }
 
@@ -152,7 +152,17 @@ pub fn slide(
     let regions = template.bodies.iter().zip(&content.bodies);
     for ((region, segments), shapes) in regions.zip(&placement.bodies) {
         let horizontal = region.align.horizontal;
+        // A caption lines up with the picture above it.
+        let mut picture_align = None;
         for (segment, shape) in segments.iter().zip(shapes) {
+            let horizontal = match segment {
+                Segment::Picture(picture) => {
+                    picture_align = picture.align;
+                    horizontal
+                }
+                Segment::Caption(_) => picture_align.unwrap_or(horizontal),
+                _ => horizontal,
+            };
             let boxed = |kind, paragraphs| text_box(theme, id, kind, paragraphs, shape, horizontal);
             tree = tree.child(match segment {
                 Segment::Text(paragraphs) => boxed(TextBox::Text, paragraphs),

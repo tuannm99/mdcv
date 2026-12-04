@@ -64,6 +64,7 @@ fn strip_shape(theme: &Theme, id: usize, strip: Strip, frame: Option<Frame>) -> 
         Element::new("a:rPr")
             .attr("sz", font_size(SIZE))
             .child(color.clone())
+            .child(Element::new("a:latin").attr("typeface", "+mn-lt"))
     };
     let content = match strip {
         Strip::Footer(text) => Element::new("a:r")
