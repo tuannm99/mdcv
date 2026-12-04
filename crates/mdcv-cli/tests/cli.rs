@@ -447,3 +447,24 @@ fn the_custom_brand_example_builds_every_format() {
         assert!(ok && !stderr.contains("warning"), "{format}: {stderr}");
     }
 }
+
+#[test]
+fn themes_may_configure_mermaid() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| mdcv_in(dir.path(), args);
+    assert!(run(&["theme", "create", "acme"]).0);
+    let file = dir.path().join("themes/acme/theme.yaml");
+    let base = std::fs::read_to_string(&file).unwrap();
+    let with = |settings: &str| {
+        std::fs::write(
+            &file,
+            format!("{base}elements:\n  mermaid:\n    {settings}\n"),
+        )
+        .unwrap();
+        run(&["theme", "validate", "acme"])
+    };
+    assert!(with("theme: forest").0);
+    assert!(!with("theme: pink").0);
+    assert!(!with("format: png").0);
+    assert!(!with("colour: red").0);
+}

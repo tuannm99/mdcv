@@ -6,9 +6,7 @@ use std::time::Instant;
 
 use mdcv_assets::AssetRegistry;
 use mdcv_core::ir::{Block, BlockNode, Document};
-use mdcv_diagram::{
-    DiagramCache, DiagramError, DiagramOptions, DiagramRenderer, MermaidTheme, MmdcBackend,
-};
+use mdcv_diagram::{DiagramCache, DiagramError, DiagramOptions, DiagramRenderer, MmdcBackend};
 use mdcv_layout::{LayoutSet, LayoutWarning};
 use mdcv_render_docx::DocxError;
 use mdcv_render_html::mermaid::{DiagramPrerenderer, MermaidPrerenderer};
@@ -17,7 +15,7 @@ use mdcv_render_pptx::{Mermaid, PptxError, RenderOptions};
 use mdcv_theme::Theme;
 
 use crate::args::{BuildArgs, Format, ValidateArgs};
-use crate::themes;
+use crate::{diagrams, themes};
 
 const ASSET_PAGE: &str = "presentation.html";
 
@@ -28,6 +26,7 @@ struct Job<'a> {
     theme: Theme,
     theme_name: String,
     theme_dirs: Vec<PathBuf>,
+    diagrams: DiagramOptions,
     /// Render everything but write nothing.
     dry_run: bool,
     warnings: Cell<usize>,
@@ -89,23 +88,11 @@ impl Job<'_> {
         Ok(layouts)
     }
 
-    /// Dark themes need Mermaid's dark colors to be readable.
-    fn diagram_options(&self) -> DiagramOptions {
-        DiagramOptions {
-            theme: self
-                .theme
-                .colors
-                .background_is_dark()
-                .then_some(MermaidTheme::Dark),
-            ..DiagramOptions::default()
-        }
-    }
-
     fn mermaid<'b>(&self, backend: &'b MmdcBackend) -> Option<Mermaid<'b>> {
         (!self.args.no_mermaid).then(|| Mermaid {
             renderer: backend,
             cache_dir: cache_dir(),
-            options: self.diagram_options(),
+            options: self.diagrams.clone(),
         })
     }
 
@@ -184,6 +171,7 @@ fn execute(args: &BuildArgs, dry_run: bool) -> Result<usize, String> {
         (None, None) => "default".to_string(),
     };
     let theme = themes::theme(&theme_dirs, &theme_name).map_err(|e| e.to_string())?;
+    let diagrams = diagrams::options(&theme)?;
 
     let job = Job {
         args,
@@ -192,6 +180,7 @@ fn execute(args: &BuildArgs, dry_run: bool) -> Result<usize, String> {
         theme,
         theme_name,
         theme_dirs,
+        diagrams,
         dry_run,
         warnings: Cell::new(0),
     };
@@ -270,7 +259,7 @@ fn html(job: &Job) -> Result<(), String> {
                 prerenderer = Some(DiagramPrerenderer::with_options(
                     &backend,
                     DiagramCache::new(cache_dir()),
-                    job.diagram_options(),
+                    job.diagrams.clone(),
                 ));
             }
             // An executable the user named must work.

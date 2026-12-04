@@ -24,3 +24,7 @@ serde_norway.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[[bench]]
+name = "pipeline"
+harness = false

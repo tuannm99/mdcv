@@ -66,6 +66,9 @@ Bổ sung (2026-12-04):
 - Kiểm tra hình ảnh bằng LibreOffice trong CI ([docs/visual-testing.md](docs/visual-testing.md)):
   PPTX và DOCX mở được; đã sửa các lỗi hiển thị phát hiện qua ảnh.
 
+- Theme cấu hình được Mermaid (`elements.mermaid`), fixture flowchart/sequence/class/ER
+  chạy với `mmdc` thật, benchmark ([docs/performance.md](docs/performance.md)).
+
 ## Checkpoint báo cáo (mỗi phase, theo GUIDE §20)
 
 - Đã triển khai gì, file nào bị đụng tới.
