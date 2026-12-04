@@ -55,5 +55,4 @@ Trình duyệt:
 - Nhúng font vào PPTX/DOCX: không làm.
 - Tràn nội dung trong PPTX chỉ ước lượng; không tách slide tự động.
 - Code trong PPTX, DOCX không tô màu cú pháp.
-- Tương phản thấp: `muted` của `default`, `accent` của `corporate`.
 - Project config (`diagrams.mermaid` ở cấp dự án): chưa có; chỉ cấu hình qua theme.
