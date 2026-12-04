@@ -11,6 +11,7 @@ use crate::model::Picture;
 use crate::parts::{self, extras::PageSettings};
 use crate::placement::{place, Frame};
 use crate::selection::{RenderOptions, Templates};
+use crate::split::split;
 use mdcv_ooxml::media::{Crop, MediaStore};
 use mdcv_ooxml::package::{Package, Relationships, IMAGE_REL};
 use mdcv_ooxml::units::slide_side_emu;
@@ -123,25 +124,6 @@ pub fn render(
     let has_notes = document.slides.iter().any(|s| !s.speaker_notes.is_empty());
     let notes_master_rel = has_notes
         .then(|| presentation_rels.add(rel_type!("notesMaster"), "notesMasters/notesMaster1.xml"));
-    let slide_rels: Vec<String> = (1..=document.slides.len())
-        .map(|number| {
-            presentation_rels.add(rel_type!("slide"), format!("slides/slide{number}.xml"))
-        })
-        .collect();
-
-    package.add_xml(
-        "ppt/presentation.xml",
-        content_type!("presentationml.presentation.main"),
-        &parts::presentation::presentation(
-            &master_rel,
-            notes_master_rel.as_deref(),
-            &slide_rels,
-            width,
-            height,
-        ),
-        presentation_rels,
-    )?;
-
     let page = PageSettings {
         footer: document.metadata.footer.as_deref(),
         numbered: document
@@ -248,7 +230,8 @@ pub fn render(
     if document.metadata.header.is_some() {
         diagnostics.push(Diagnostic::HeaderNotSupported);
     }
-    for (index, slide) in document.slides.iter().enumerate() {
+    let mut slide_rels = Vec::with_capacity(document.slides.len());
+    for slide in &document.slides {
         let number = slide.metadata.number;
         let selected = templates.select(options, slide, &mut diagnostics);
         let template = &templates.all()[selected.template];
@@ -267,49 +250,80 @@ pub fn render(
             &mut media,
         )
         .build(slide, &selected)?;
-        if !slide.speaker_notes.is_empty() {
-            let file = format!("notesSlide{}.xml", index + 1);
-            rels.add(rel_type!("notesSlide"), format!("../notesSlides/{file}"));
-            let mut notes_rels = Relationships::default();
-            notes_rels.add(rel_type!("notesMaster"), "../notesMasters/notesMaster1.xml");
-            notes_rels.add(
-                rel_type!("slide"),
-                format!("../slides/slide{}.xml", index + 1),
+        let pages = if options.split_overflow {
+            split(theme, template, content)
+        } else {
+            vec![content]
+        };
+        if pages.len() > 1 {
+            diagnostics.push(Diagnostic::Split {
+                slide: number,
+                parts: pages.len(),
+            });
+        }
+        for (part, content) in pages.iter().enumerate() {
+            // The position in the file, which splitting moves away from `number`.
+            let position = slide_rels.len() + 1;
+            slide_rels.push(
+                presentation_rels.add(rel_type!("slide"), format!("slides/slide{position}.xml")),
             );
-            let paragraphs = ContentBuilder::new(
-                theme,
-                number,
-                &mut notes_rels,
-                &mut diagnostics,
-                &sources,
-                &mut media,
-            )
-            .build_notes(&slide.speaker_notes)?;
+            let mut rels = rels.clone();
+            // Notes belong to the first part.
+            if part == 0 && !slide.speaker_notes.is_empty() {
+                let file = format!("notesSlide{position}.xml");
+                rels.add(rel_type!("notesSlide"), format!("../notesSlides/{file}"));
+                let mut notes_rels = Relationships::default();
+                notes_rels.add(rel_type!("notesMaster"), "../notesMasters/notesMaster1.xml");
+                notes_rels.add(rel_type!("slide"), format!("../slides/slide{position}.xml"));
+                let paragraphs = ContentBuilder::new(
+                    theme,
+                    number,
+                    &mut notes_rels,
+                    &mut diagnostics,
+                    &sources,
+                    &mut media,
+                )
+                .build_notes(&slide.speaker_notes)?;
+                package.add_xml(
+                    format!("ppt/notesSlides/{file}"),
+                    content_type!("presentationml.notesSlide"),
+                    &parts::extras::notes_slide(theme, &paragraphs),
+                    notes_rels,
+                )?;
+            }
+            let placement = place(theme, template, content);
+            diagnostics.extend(
+                placement
+                    .overflows
+                    .iter()
+                    .map(|overflow| Diagnostic::Overflow {
+                        slide: number,
+                        region: overflow.region.clone(),
+                        percent: overflow.percent,
+                    }),
+            );
+            let shown = u32::try_from(position).unwrap_or(u32::MAX);
             package.add_xml(
-                format!("ppt/notesSlides/{file}"),
-                content_type!("presentationml.notesSlide"),
-                &parts::extras::notes_slide(theme, &paragraphs),
-                notes_rels,
+                format!("ppt/slides/slide{position}.xml"),
+                content_type!("presentationml.slide"),
+                &parts::slide::slide(theme, template, content, &placement, page, shown),
+                rels,
             )?;
         }
-        let placement = place(theme, template, &content);
-        diagnostics.extend(
-            placement
-                .overflows
-                .iter()
-                .map(|overflow| Diagnostic::Overflow {
-                    slide: number,
-                    region: overflow.region.clone(),
-                    percent: overflow.percent,
-                }),
-        );
-        package.add_xml(
-            format!("ppt/slides/slide{}.xml", index + 1),
-            content_type!("presentationml.slide"),
-            &parts::slide::slide(theme, template, &content, &placement, page, number),
-            rels,
-        )?;
     }
+
+    package.add_xml(
+        "ppt/presentation.xml",
+        content_type!("presentationml.presentation.main"),
+        &parts::presentation::presentation(
+            &master_rel,
+            notes_master_rel.as_deref(),
+            &slide_rels,
+            width,
+            height,
+        ),
+        presentation_rels,
+    )?;
 
     for item in media.into_media() {
         package.add_binary(

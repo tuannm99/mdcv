@@ -83,3 +83,5 @@ Nếu truyền `--mmdc` mà không chạy được thì luôn là lỗi. Cache s
 
 `--config mdcv.yaml` và `--allow-remote-images` dùng được với `build` và `validate`:
 xem [ADR-0010](adr/0010-project-config-remote-images.md).
+
+`--split-overflow` (chỉ PPTX): [pptx-renderer.md](pptx-renderer.md#tách-nội-dung-tràn).

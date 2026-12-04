@@ -28,6 +28,8 @@ pub struct RenderOptions<'a> {
     pub layout: Option<String>,
     /// Per-slide layouts, keyed by 1-based slide number.
     pub slide_layouts: BTreeMap<u32, String>,
+    /// Continue content that does not fit on further slides.
+    pub split_overflow: bool,
 }
 
 /// A layout split into its title and content regions.

@@ -353,9 +353,20 @@ khỏi thư mục cho phép, sai định dạng), `PptxError::Diagram` (Mermaid 
 mdcv không tự tải runtime (ADR-0004). Cần Node.js và
 `npm install -g @mermaid-js/mermaid-cli` (kèm Chromium của Puppeteer).
 
+## Tách nội dung tràn
+
+`mdcv build ... --to pptx --split-overflow` viết tiếp nội dung không vừa sang các slide
+sau, lặp lại tiêu đề. Text ngắt giữa các đoạn (hoặc mục list), code giữa các dòng,
+bảng giữa các hàng (lặp hàng tiêu đề); ảnh chuyển sang slide sau thay vì thu quá nhỏ.
+Ghi chú ở phần đầu, footnote ở phần cuối, số slide đếm theo file kết quả.
+
+Chỉ áp dụng cho layout có **một** vùng nội dung; layout nhiều vùng vẫn chỉ cảnh báo.
+Quyết định dựa trên chiều cao **ước lượng**, nên có thể tách sớm hoặc vẫn tràn nhẹ. Một
+đoạn văn dài hơn cả slide không bị cắt. Không tự chạy khi không có cờ.
+
 ## Giới hạn hiện tại
 
-- Table: không tách bảng dài sang slide khác; chưa có gộp ô. PowerPoint có thể làm
+- Table: chỉ tách bảng dài khi có `--split-overflow`; chưa có gộp ô. PowerPoint có thể làm
   hàng cao hơn ước lượng.
 - Ảnh, bảng nằm trong list hoặc quote không giữ mức thụt lề.
 - Vùng nội dung là text box, không phải placeholder của PowerPoint.
