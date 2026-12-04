@@ -172,7 +172,13 @@ fn built_in_themes_have_readable_text() {
         let theme = load_theme(&source, name).unwrap();
         let colors = &theme.colors;
         assert_eq!(theme.slide.background, colors.background, "{name}");
-        for color in [&colors.text, &colors.primary, &colors.secondary] {
+        for color in [
+            &colors.text,
+            &colors.primary,
+            &colors.secondary,
+            &colors.muted,
+            &colors.accent,
+        ] {
             let ratio = crate::contrast_ratio(color, &colors.background);
             assert!(ratio >= 4.5, "{name}: {color} is {ratio:.1}:1");
         }

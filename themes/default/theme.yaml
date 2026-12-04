@@ -7,7 +7,7 @@ colors:
   background: "#FFFFFF"
   surface: "#F5F7FA"
   text: "#102A43"
-  muted: "#829AB1"
+  muted: "#5B7490"
   accent: "#1F2933"
   border: "#D9E2EC"
   code_background: "#102A43"
@@ -66,6 +66,6 @@ elements:
     color: "#1F2933"
   page_number:
     enabled: true
-    color: "#829AB1"
+    color: "#5B7490"
 
 assets: {}
