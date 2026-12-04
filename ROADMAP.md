@@ -63,6 +63,9 @@ Bổ sung (2026-12-04):
 - Font đi kèm theme (`@font-face` cho HTML), logo theme, giới hạn kích thước đầu vào và
   độ sâu lồng nhau: code + test xong. Logo **chưa kiểm tra bằng PowerPoint/Word**.
 
+- Kiểm tra hình ảnh bằng LibreOffice trong CI ([docs/visual-testing.md](docs/visual-testing.md)):
+  PPTX và DOCX mở được; đã sửa các lỗi hiển thị phát hiện qua ảnh.
+
 ## Checkpoint báo cáo (mỗi phase, theo GUIDE §20)
 
 - Đã triển khai gì, file nào bị đụng tới.
