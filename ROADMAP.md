@@ -60,6 +60,9 @@ Bổ sung (2026-12-04):
 - Phase 9, CLI: `validate`, `inspect`, `theme list|inspect|validate|create`, `version`,
   `--verbose`: code + test xong.
 
+- Font đi kèm theme (`@font-face` cho HTML), logo theme, giới hạn kích thước đầu vào và
+  độ sâu lồng nhau: code + test xong. Logo **chưa kiểm tra bằng PowerPoint/Word**.
+
 ## Checkpoint báo cáo (mỗi phase, theo GUIDE §20)
 
 - Đã triển khai gì, file nào bị đụng tới.

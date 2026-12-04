@@ -27,6 +27,9 @@ pub enum AssetError {
     #[error("'{path}' looks like SVG but failed to parse: {reason}")]
     InvalidSvg { path: String, reason: String },
 
+    #[error("'{path}' is too large: {reason}")]
+    TooLarge { path: String, reason: String },
+
     #[error("'{path}' has a zero or unreadable width/height")]
     InvalidDimensions { path: String },
 }

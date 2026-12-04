@@ -14,6 +14,9 @@ use crate::format::ImageFormat;
 use crate::probe::probe_bytes;
 use crate::resolver::resolve;
 
+const MAX_FILE_BYTES: u64 = 50 * 1024 * 1024;
+const MAX_PIXELS: u64 = 100_000_000;
+
 /// A stable identifier for a registered asset, assigned sequentially as assets are
 /// first registered. Two [`ImageRef`](../../mdcv_core/ir/struct.ImageRef.html)s
 /// whose `source` resolves to byte-identical files get the same `AssetId`.
@@ -72,10 +75,18 @@ impl AssetRegistry {
             return Ok(id);
         }
 
-        let bytes = fs::read(&resolved_path).map_err(|source| AssetError::Io {
+        let io = |source| AssetError::Io {
             path: resolved_path.display().to_string(),
             source,
-        })?;
+        };
+        let too_large = |reason: String| AssetError::TooLarge {
+            path: resolved_path.display().to_string(),
+            reason,
+        };
+        if fs::metadata(&resolved_path).map_err(io)?.len() > MAX_FILE_BYTES {
+            return Err(too_large("images are limited to 50 MiB".to_string()));
+        }
+        let bytes = fs::read(&resolved_path).map_err(io)?;
         let content_hash = hash_bytes(&bytes);
 
         if let Some(&id) = self.by_content_hash.get(&content_hash) {
@@ -84,6 +95,16 @@ impl AssetRegistry {
         }
 
         let probed = probe_bytes(&resolved_path, &bytes)?;
+        // A small file can declare a size that takes gigabytes to decode.
+        let pixels = u64::from(probed.width) * u64::from(probed.height);
+        if pixels > MAX_PIXELS {
+            return Err(too_large(format!(
+                "{}x{} is above the limit of {} megapixels",
+                probed.width,
+                probed.height,
+                MAX_PIXELS / 1_000_000
+            )));
+        }
         let id = self.records.len() as AssetId;
         self.records.push(AssetRecord {
             id,

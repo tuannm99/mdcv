@@ -11,7 +11,8 @@ pub use contrast::{contrast_ratio, CodeForeground};
 pub use error::{ThemeError, ThemeResult};
 pub use loader::{FsThemeSource, MemoryThemeSource, ThemeSource};
 pub use resolved::{
-    Colors, FontSpec, Fonts, PageNumber, Slide, Spacing, Theme, TypeStyle, Typography,
+    Colors, FontFile, FontSpec, Fonts, Logo, LogoPosition, PageNumber, Slide, Spacing, Theme,
+    TypeStyle, Typography,
 };
 pub use resolver::load_theme;
 

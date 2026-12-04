@@ -187,3 +187,45 @@ fn built_in_themes_have_readable_text() {
         assert_eq!(colors.background_is_dark(), name == "dark", "{name}");
     }
 }
+
+fn write_theme(root: &std::path::Path, name: &str, body: &str) {
+    let dir = root.join(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("theme.yaml"), body).unwrap();
+}
+
+#[test]
+fn theme_files_are_located_from_the_theme_that_names_them() {
+    let root = std::env::temp_dir().join(format!("mdcv-theme-files-{}", std::process::id()));
+    write_theme(&root, "brand", "extends: default\nassets:\n  logo: logo.svg\nfonts:\n  body:\n    family: Acme\n    files:\n      - path: acme.woff2\n        style: italic\n");
+    write_theme(&root, "child", "extends: brand\n");
+    write_theme(
+        &root,
+        "other",
+        "extends: brand\nfonts:\n  body:\n    family: Arial\n",
+    );
+    write_theme(
+        &root,
+        "escape",
+        "extends: default\nassets:\n  logo: ../brand/logo.svg\n",
+    );
+    std::fs::write(root.join("brand/logo.svg"), "<svg/>").unwrap();
+    std::fs::write(root.join("brand/acme.woff2"), "wOF2").unwrap();
+    let source = FsThemeSource::new(vec![root.clone(), repo_themes_dir()]);
+
+    let theme = load_theme(&source, "child").unwrap();
+    let logo = theme.logo.unwrap();
+    assert!(logo.path.is_absolute() && logo.path.ends_with("brand/logo.svg"));
+    assert_eq!(theme.fonts.body.files[0].style, "italic");
+    assert!(load_theme(&source, "other")
+        .unwrap()
+        .fonts
+        .body
+        .files
+        .is_empty());
+    assert!(matches!(
+        load_theme(&source, "escape"),
+        Err(crate::ThemeError::InvalidValue { .. })
+    ));
+    std::fs::remove_dir_all(root).unwrap();
+}

@@ -414,3 +414,19 @@ fn a_document_can_turn_page_numbers_off() {
     let parts = unzip(&build("---\nslide_numbers: false\n---\n\na\n").bytes);
     assert!(!parts.contains_key("word/footer1.xml"));
 }
+
+#[test]
+fn the_theme_logo_goes_in_the_page_header() {
+    let dir = image_dir();
+    let mut theme = theme();
+    theme.logo = Some(mdcv_theme::Logo {
+        path: dir.path().join("wide.png"),
+        height: 0.5,
+        position: mdcv_theme::LogoPosition::TopRight,
+    });
+    let document = mdcv_core::parse("a\n").unwrap();
+    let rendered = render(&document, &theme, &RenderOptions::default()).unwrap();
+    assert!(xml(&rendered, "word/header1.xml").contains("wp:inline"));
+    assert!(xml(&rendered, "word/_rels/header1.xml.rels").contains("media/"));
+    assert!(!xml(&rendered, "word/_rels/document.xml.rels").contains("media/"));
+}

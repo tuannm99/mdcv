@@ -237,6 +237,22 @@ impl MediaStore {
     }
 }
 
+impl MediaStore {
+    /// A theme's logo, whose path the theme loader has already confined.
+    pub fn logo(&mut self, path: &std::path::Path) -> MediaResult<Graphic> {
+        let parts = path
+            .parent()
+            .zip(path.file_name().and_then(|name| name.to_str()));
+        let Some((directory, name)) = parts else {
+            return Err(MediaError::Conversion {
+                image: path.display().to_string(),
+                reason: "not a file path".to_string(),
+            });
+        };
+        self.image(directory, &[], name)
+    }
+}
+
 fn webp_to_png(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let image = image::load_from_memory_with_format(bytes, image::ImageFormat::WebP)
         .map_err(|error| error.to_string())?;

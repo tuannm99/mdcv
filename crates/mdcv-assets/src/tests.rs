@@ -234,3 +234,20 @@ fn registry_resolving_same_source_twice_reuses_the_id() {
     assert_eq!(first, second);
     assert_eq!(registry.len(), 1);
 }
+
+#[test]
+fn oversized_images_are_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("huge.svg"),
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="100000" height="100000"/>"#,
+    )
+    .unwrap();
+    let error = crate::AssetRegistry::new()
+        .resolve_and_register(dir.path(), &[], "huge.svg")
+        .unwrap_err();
+    assert!(
+        matches!(error, crate::AssetError::TooLarge { .. }),
+        "{error}"
+    );
+}

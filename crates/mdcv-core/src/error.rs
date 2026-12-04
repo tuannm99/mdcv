@@ -20,6 +20,9 @@ pub enum ParseError {
         expected: &'static str,
     },
 
+    #[error("content is nested more than {limit} levels deep, at bytes {span:?}")]
+    TooDeep { limit: usize, span: Range<usize> },
+
     #[error("invalid directive on line {line}: {reason}")]
     InvalidDirective { line: usize, reason: String },
 

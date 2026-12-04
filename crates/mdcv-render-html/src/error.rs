@@ -1,6 +1,9 @@
 /// Errors from rendering a [`mdcv_core::ir::Document`] to HTML.
 #[derive(Debug, thiserror::Error)]
 pub enum HtmlError {
+    #[error("'{path}' is not a usable theme file; fonts are WOFF2, WOFF, TTF or OTF")]
+    UnsupportedFont { path: String },
+
     #[error(transparent)]
     Asset(#[from] mdcv_assets::AssetError),
 

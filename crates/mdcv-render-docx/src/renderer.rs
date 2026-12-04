@@ -12,7 +12,7 @@ use mdcv_theme::Theme;
 
 use crate::body::{BodyBuilder, Part, Sources};
 use crate::diagnostics::Diagnostic;
-use crate::error::DocxResult;
+use crate::error::{DocxError, DocxResult};
 use crate::page::{MARGIN, PAGE_HEIGHT, PAGE_WIDTH};
 use crate::styles::{self, NS_W};
 
@@ -85,6 +85,16 @@ pub fn render(
     }
 
     let blocks = body.take_blocks();
+    let logo = theme
+        .logo
+        .as_ref()
+        .map(|logo| Ok::<_, DocxError>((logo.position.is_top(), body.logo(logo)?)))
+        .transpose()?;
+    let (mut top_logo, mut bottom_logo) = match logo {
+        Some((true, logo)) => (Some(logo), None),
+        Some((false, logo)) => (None, Some(logo)),
+        None => (None, None),
+    };
 
     let mut package = Package::default();
     package
@@ -109,17 +119,31 @@ pub fn render(
         .slide_numbers
         .unwrap_or(theme.page_number.enabled);
     let mut references = Vec::new();
-    if let Some(header) = &document.metadata.header {
+    let mut header = Vec::new();
+    let mut header_rels = Relationships::default();
+    if let Some((line, part)) = top_logo.take() {
+        header.push(line);
+        header_rels = part.rels;
+    }
+    if let Some(text) = &document.metadata.header {
+        header.push(page_line("Header", text_run(text)));
+    }
+    if !header.is_empty() {
         let rel = rels.add(rel_type!("header"), "header1.xml");
         references.push(("w:headerReference", rel));
         package.add_xml(
             "word/header1.xml",
             word_type!("header"),
-            &page_part("w:hdr", vec![page_line("Header", text_run(header))]),
-            Relationships::default(),
+            &page_part("w:hdr", header),
+            header_rels,
         )?;
     }
     let mut footer = Vec::new();
+    let mut footer_rels = Relationships::default();
+    if let Some((line, part)) = bottom_logo.take() {
+        footer.push(line);
+        footer_rels = part.rels;
+    }
     if let Some(text) = &document.metadata.footer {
         footer.push(page_line("Footer", text_run(text)));
     }
@@ -136,7 +160,7 @@ pub fn render(
             "word/footer1.xml",
             word_type!("footer"),
             &page_part("w:ftr", footer),
-            Relationships::default(),
+            footer_rels,
         )?;
     }
     let has_footnotes = !footnotes.is_empty();
@@ -259,6 +283,8 @@ fn page_part(root: &'static str, paragraphs: Vec<Element>) -> Element {
     Element::new(root)
         .attr("xmlns:w", NS_W)
         .attr("xmlns:r", NS_R)
+        .attr("xmlns:wp", NS_WP)
+        .attr("xmlns:a", NS_A)
         .children(paragraphs)
 }
 

@@ -4,11 +4,12 @@
 
 use crate::error::{ThemeError, ThemeResult};
 use crate::resolved::{
-    Colors, FontSpec, Fonts, PageNumber, Slide, Spacing, Theme, TypeStyle, Typography,
+    Colors, FontFile, FontSpec, Fonts, Logo, LogoPosition, PageNumber, Slide, Spacing, Theme,
+    TypeStyle, Typography,
 };
 use crate::schema::{
-    ColorsPartial, FontSpecPartial, FontsPartial, SlidePartial, SpacingPartial, ThemeFile,
-    TypeStylePartial, TypographyPartial,
+    ColorsPartial, FontFilePartial, FontSpecPartial, FontsPartial, SlidePartial, SpacingPartial,
+    ThemeFile, TypeStylePartial, TypographyPartial,
 };
 
 const SUPPORTED_VERSION: u32 = 1;
@@ -42,9 +43,12 @@ pub(crate) fn finalize(requested: &str, merged: ThemeFile) -> ThemeResult<Theme>
 
     let elements = merged.elements.unwrap_or_default();
     let page_number = finalize_page_number(&name, &elements)?;
+    let assets = merged.assets.unwrap_or_default();
+    let logo = finalize_logo(&name, &assets, &elements)?;
 
     Ok(Theme {
         page_number,
+        logo,
         name,
         version,
         colors,
@@ -53,8 +57,80 @@ pub(crate) fn finalize(requested: &str, merged: ThemeFile) -> ThemeResult<Theme>
         spacing,
         slide,
         elements,
-        assets: merged.assets.unwrap_or_default(),
+        assets,
     })
+}
+
+const DEFAULT_LOGO_HEIGHT: f32 = 0.35;
+
+fn finalize_font_file(theme: &str, prefix: &str, file: FontFilePartial) -> ThemeResult<FontFile> {
+    let invalid = |value: &str, reason: &str| ThemeError::InvalidValue {
+        name: theme.to_string(),
+        field: format!("{prefix}.files"),
+        value: value.to_string(),
+        reason: reason.to_string(),
+    };
+    let weight = file.weight.unwrap_or_else(|| "400".to_string());
+    if !matches!(weight.as_str(), "normal" | "bold") && weight.parse::<u16>().is_err() {
+        return Err(invalid(&weight, "expected normal, bold or a number"));
+    }
+    let style = file.style.unwrap_or_else(|| "normal".to_string());
+    if !matches!(style.as_str(), "normal" | "italic") {
+        return Err(invalid(&style, "expected normal or italic"));
+    }
+    Ok(FontFile {
+        path: file.path.into(),
+        weight,
+        style,
+    })
+}
+
+fn finalize_logo(
+    theme: &str,
+    assets: &serde_norway::Mapping,
+    elements: &serde_norway::Mapping,
+) -> ThemeResult<Option<Logo>> {
+    let invalid = |field: &str, reason: &str| ThemeError::InvalidValue {
+        name: theme.to_string(),
+        field: field.to_string(),
+        value: String::new(),
+        reason: reason.to_string(),
+    };
+    let Some(path) = assets.get("logo") else {
+        return Ok(None);
+    };
+    let path = path
+        .as_str()
+        .ok_or_else(|| invalid("assets.logo", "expected a file path"))?;
+    let settings = elements.get("logo");
+    let height = match settings.and_then(|s| s.get("height")) {
+        None => DEFAULT_LOGO_HEIGHT,
+        Some(value) => value
+            .as_f64()
+            .filter(|height| *height > 0.0)
+            .ok_or_else(|| invalid("elements.logo.height", "expected inches above 0"))?
+            as f32,
+    };
+    let position = match settings.and_then(|s| s.get("position")) {
+        None => LogoPosition::TopRight,
+        Some(value) => match value.as_str() {
+            Some("top-left") => LogoPosition::TopLeft,
+            Some("top-right") => LogoPosition::TopRight,
+            Some("bottom-left") => LogoPosition::BottomLeft,
+            Some("bottom-right") => LogoPosition::BottomRight,
+            _ => {
+                return Err(invalid(
+                    "elements.logo.position",
+                    "expected top-left, top-right, bottom-left or bottom-right",
+                ))
+            }
+        },
+    };
+    Ok(Some(Logo {
+        path: path.into(),
+        height,
+        position,
+    }))
 }
 
 fn finalize_page_number(theme: &str, elements: &serde_norway::Mapping) -> ThemeResult<PageNumber> {
@@ -168,6 +244,12 @@ fn finalize_font_spec(theme: &str, prefix: &str, f: FontSpecPartial) -> ThemeRes
         family,
         fallback: f.fallback.unwrap_or_default(),
         weight,
+        files: f
+            .files
+            .unwrap_or_default()
+            .into_iter()
+            .map(|file| finalize_font_file(theme, prefix, file))
+            .collect::<ThemeResult<_>>()?,
     })
 }
 

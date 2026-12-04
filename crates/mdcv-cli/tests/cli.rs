@@ -426,3 +426,24 @@ fn inspect_and_version_report() {
     let (ok, _, stderr) = mdcv_in(dir.path(), &["build", "a.md", "--to", "html", "-v", "-q"]);
     assert!(!ok, "{stderr}");
 }
+
+#[test]
+fn the_custom_brand_example_builds_every_format() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let out = tempfile::tempdir().unwrap();
+    for format in ["html", "pptx", "docx"] {
+        let target = out.path().join(format!("deck.{format}"));
+        let (ok, _, stderr) = mdcv_in(
+            &root,
+            &[
+                "build",
+                "examples/custom-brand/deck.md",
+                "--to",
+                format,
+                "-o",
+                target.to_str().unwrap(),
+            ],
+        );
+        assert!(ok && !stderr.contains("warning"), "{format}: {stderr}");
+    }
+}

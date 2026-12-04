@@ -57,6 +57,17 @@ pub struct FontSpecPartial {
     pub family: Option<String>,
     pub fallback: Option<Vec<String>>,
     pub weight: Option<String>,
+    /// Font files shipped with the theme, embedded by the HTML renderer.
+    pub files: Option<Vec<FontFilePartial>>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct FontFilePartial {
+    /// Relative to the directory of the `theme.yaml` that names it.
+    pub path: String,
+    pub weight: Option<String>,
+    pub style: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]

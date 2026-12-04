@@ -9,6 +9,7 @@
 //! arranged after their `mdcv-layout` regions (see `src/regions.rs`).
 
 mod blocks;
+mod branding;
 mod css;
 mod document;
 mod error;
