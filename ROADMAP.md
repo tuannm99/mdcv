@@ -37,6 +37,13 @@ Sửa lỗi kèm theo (2026-12-04): HTML renderer làm inline code không đọc
 theme. Cách chọn màu chữ code giờ nằm ở `mdcv-theme` (`Colors::code_foreground`), dùng
 chung cho HTML và PPTX; nền tối dùng bộ màu `base16-ocean.dark`.
 
+Bổ sung (2026-12-04):
+
+- CI trên GitHub Actions (`.github/workflows/ci.yml`): `fmt`, `clippy`, `test`, và một job
+  chạy với `mmdc` thật (`scripts/smoke-mermaid.sh` chạy được cả ở máy local).
+- Output DOCX: mở rộng phạm vi ngoài `GUIDE.md`, đang chờ duyệt tại
+  `docs/adr/0006-docx-output.md`. Chưa viết code.
+
 ## Checkpoint báo cáo (mỗi phase, theo GUIDE §20)
 
 - Đã triển khai gì, file nào bị đụng tới.
