@@ -45,6 +45,10 @@ Bổ sung (2026-12-04):
   code + test xong, **chưa kiểm tra bằng Word**. Xem
   [docs/docx-renderer.md](docs/docx-renderer.md).
 
+- Ví dụ end-to-end (`examples/technical/`, `GUIDE.md` §22) và `README.md`: xong.
+  Phát hiện khi viết: footnote chưa bật nên `[^1]: từ` bị hiểu là link reference và
+  nội dung không hiện ra (chưa sửa).
+
 ## Checkpoint báo cáo (mỗi phase, theo GUIDE §20)
 
 - Đã triển khai gì, file nào bị đụng tới.

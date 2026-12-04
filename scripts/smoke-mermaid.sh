@@ -25,4 +25,11 @@ cargo run --locked --quiet -p mdcv-cli -- build "$work/deck.md" --to docx --mmdc
 unzip -l "$work/deck.pptx" | grep -q 'ppt/media/image1.png'
 unzip -l "$work/deck.docx" | grep -q 'word/media/image1.png'
 grep -q '<figure class="mdcv-diagram"><svg' "$work/deck.html"
+# The end-to-end example of GUIDE.md §22.
+for format in html pptx docx; do
+    cargo run --locked --quiet -p mdcv-cli -- build examples/technical/architecture.md \
+        --to "$format" --mmdc "$mmdc" -o "$work/architecture.$format"
+done
+test "$(unzip -l "$work/architecture.pptx" | grep -c 'ppt/media/')" -eq 4
+
 echo "Mermaid smoke test passed"
