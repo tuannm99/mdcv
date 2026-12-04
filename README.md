@@ -109,7 +109,6 @@ chỉ nhúng vào HTML.
 - **Phần lớn tính năng chưa được kiểm tra bằng Microsoft PowerPoint và Word**; CI chỉ
   kiểm tra bằng LibreOffice.
 - Chiều cao nội dung trong PPTX chỉ được ước lượng; xem cảnh báo tràn.
-- Sơ đồ Mermaid chọn được bộ màu qua theme, nhưng chưa lấy đúng bảng màu của theme.
 
 ## Tài liệu
 

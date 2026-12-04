@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use crate::error::{DiagramError, DiagramResult};
 use crate::mermaid::validation::validate_artifact;
+use crate::options::variables_json;
 use crate::options::DiagramOptions;
 use crate::output::RenderedDiagram;
 use crate::renderer::DiagramRenderer;
@@ -139,6 +140,19 @@ impl DiagramRenderer for MmdcBackend {
         if let Some(theme) = options.theme {
             args.push("-t".to_string());
             args.push(theme.as_str().to_string());
+        }
+        if !options.variables.is_empty() {
+            let config_path = workdir.path().join("config.json");
+            let config = format!(
+                r#"{{"themeVariables":{}}}"#,
+                variables_json(&options.variables)
+            );
+            std::fs::write(&config_path, config).map_err(|source| DiagramError::Io {
+                path: config_path.display().to_string(),
+                source,
+            })?;
+            args.push("-c".to_string());
+            args.push(config_path.display().to_string());
         }
         if let Some(background) = &options.background {
             args.push("-b".to_string());

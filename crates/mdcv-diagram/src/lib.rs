@@ -33,7 +33,7 @@ mod renderer;
 pub use cache::DiagramCache;
 pub use error::{DiagramError, DiagramResult};
 pub use mermaid::MmdcBackend;
-pub use options::{DiagramOptions, MermaidTheme};
+pub use options::{variables_json, DiagramOptions, MermaidTheme};
 pub use output::{OutputFormat, RenderedDiagram};
 pub use renderer::DiagramRenderer;
 

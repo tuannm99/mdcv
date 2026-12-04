@@ -8,9 +8,12 @@
 //! §11.7's second explicitly-sanctioned mode ("optional client-side Mermaid
 //! rendering") rather than refusing to render the slide.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
-use mdcv_diagram::{DiagramCache, DiagramError, DiagramOptions, DiagramRenderer, OutputFormat};
+use mdcv_diagram::{
+    variables_json, DiagramCache, DiagramError, DiagramOptions, DiagramRenderer, OutputFormat,
+};
+use mdcv_theme::Theme;
 
 /// Turns Mermaid source into ready-to-embed SVG markup.
 ///
@@ -35,6 +38,7 @@ pub struct DiagramPrerenderer<'a> {
     backend: &'a dyn DiagramRenderer,
     cache: RefCell<DiagramCache>,
     options: DiagramOptions,
+    rendered: Cell<usize>,
 }
 
 impl<'a> DiagramPrerenderer<'a> {
@@ -60,6 +64,7 @@ impl<'a> DiagramPrerenderer<'a> {
             backend,
             cache: RefCell::new(cache),
             options,
+            rendered: Cell::new(0),
         }
     }
 }
@@ -70,8 +75,34 @@ impl MermaidPrerenderer for DiagramPrerenderer<'_> {
             self.cache
                 .borrow_mut()
                 .get_or_render(self.backend, source, &self.options)?;
-        Ok(Some(String::from_utf8_lossy(&rendered.bytes).into_owned()))
+        self.rendered.set(self.rendered.get() + 1);
+        let svg = String::from_utf8_lossy(&rendered.bytes);
+        Ok(Some(with_unique_id(&svg, self.rendered.get())))
     }
+}
+
+/// `mmdc` gives every diagram the same id, and scopes its styles and arrowheads by it.
+/// Diagrams inlined into one page need ids of their own.
+pub(crate) fn with_unique_id(svg: &str, number: usize) -> String {
+    let Some(id) = svg
+        .find("<svg")
+        .map(|start| &svg[start..])
+        .and_then(|root| root[..root.find('>')?].split_once(" id=\""))
+        .and_then(|(_, rest)| rest.split('"').next())
+        .filter(|id| !id.is_empty())
+    else {
+        return svg.to_string();
+    };
+    let unique = format!("mdcv-mermaid-{number}");
+    // Only places where an id is declared or referred to, never plain label text.
+    [("id=\"", ""), ("#", ""), ("-", "\"")]
+        .iter()
+        .fold(svg.to_string(), |svg, (before, after)| {
+            svg.replace(
+                &format!("{before}{id}{after}"),
+                &format!("{before}{unique}{after}"),
+            )
+        })
 }
 
 /// Default CDN build used for the client-side fallback. Pinned to an exact version,
@@ -82,12 +113,15 @@ pub const MERMAID_JS_CDN_URL: &str =
 
 /// The client-side bootstrap script, emitted only when at least one diagram actually
 /// used the fallback path (no prerenderer was supplied, or it declined that source).
-pub fn client_side_bootstrap_script(dark: bool) -> String {
-    let theme = if dark { "dark" } else { "default" };
+pub fn client_side_bootstrap_script(theme: &Theme) -> String {
+    let (name, variables) = theme.mermaid_look();
+    let name = variables_json(&[("theme".to_string(), name)].into());
+    let name = name.trim_start_matches('{').trim_end_matches('}');
+    let variables = variables_json(&variables);
     format!(
         r#"<script type="module">
   import mermaid from "{MERMAID_JS_CDN_URL}";
-  mermaid.initialize({{ startOnLoad: true, securityLevel: "strict", theme: "{theme}" }});
+  mermaid.initialize({{ startOnLoad: true, securityLevel: "strict", {name}, themeVariables: {variables} }});
 </script>"#
     )
 }

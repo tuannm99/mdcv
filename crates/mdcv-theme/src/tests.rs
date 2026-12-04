@@ -235,3 +235,22 @@ fn theme_files_are_located_from_the_theme_that_names_them() {
     ));
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn diagrams_take_the_theme_colors_unless_another_mermaid_theme_is_named() {
+    let source = FsThemeSource::new(vec![repo_themes_dir()]);
+    let mut theme = load_theme(&source, "corporate").unwrap();
+    let (name, variables) = theme.mermaid_look();
+    assert_eq!(name, "base");
+    assert_eq!(variables["primaryBorderColor"], theme.colors.primary);
+    let settings: serde_norway::Value =
+        serde_norway::from_str("{variables: {lineColor: red}}").unwrap();
+    theme.elements.insert("mermaid".into(), settings);
+    assert_eq!(theme.mermaid_look().1["lineColor"], "red");
+    let settings = serde_norway::from_str("{theme: forest}").unwrap();
+    theme.elements.insert("mermaid".into(), settings);
+    assert_eq!(
+        theme.mermaid_look(),
+        ("forest".to_string(), Default::default())
+    );
+}

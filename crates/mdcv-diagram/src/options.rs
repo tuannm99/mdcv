@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 use crate::output::OutputFormat;
@@ -43,6 +45,39 @@ pub struct DiagramOptions {
     pub scale: Option<f32>,
     pub width: Option<u32>,
     pub height: Option<u32>,
+    /// Mermaid `themeVariables`; `true` and `false` are passed as booleans.
+    pub variables: BTreeMap<String, String>,
+}
+
+/// `variables` as a JSON object that is also safe inside an HTML `<script>`.
+pub fn variables_json(variables: &BTreeMap<String, String>) -> String {
+    let fields: Vec<String> = variables
+        .iter()
+        .map(|(key, value)| {
+            let value = match value.as_str() {
+                "true" | "false" => value.clone(),
+                _ => json_string(value),
+            };
+            format!("{}:{value}", json_string(key))
+        })
+        .collect();
+    format!("{{{}}}", fields.join(","))
+}
+
+fn json_string(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' | '\\' => {
+                out.push('\\');
+                out.push(c);
+            }
+            c if c.is_control() || c == '<' => out.push_str(&format!("\\u{:04x}", u32::from(c))),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 impl DiagramOptions {
