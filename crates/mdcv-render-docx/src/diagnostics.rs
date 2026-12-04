@@ -5,6 +5,12 @@ use std::fmt;
 pub enum Diagnostic {
     /// Content present in the source that is missing from the generated file.
     Unsupported { slide: u32, kind: &'static str },
+    /// A font file of the theme stays out of the document.
+    FontNotEmbedded {
+        family: String,
+        file: String,
+        reason: &'static str,
+    },
     /// Part of the theme has no equivalent in a flowing document.
     ThemeNotSupported(&'static str),
     /// The link text is kept but is not clickable.
@@ -18,6 +24,14 @@ pub enum Diagnostic {
 impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::FontNotEmbedded {
+                family,
+                file,
+                reason,
+            } => write!(
+                f,
+                "font file '{file}' of '{family}' is not embedded: {reason}"
+            ),
             Self::ThemeNotSupported(feature) => {
                 write!(f, "{feature} of the theme is not supported in DOCX")
             }

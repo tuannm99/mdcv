@@ -453,3 +453,36 @@ fn a_slide_background_is_reported() {
         }]
     );
 }
+
+#[test]
+fn theme_fonts_that_allow_it_are_embedded() {
+    let dir = tempfile::tempdir().unwrap();
+    // A table directory with one `OS/2` table that allows embedding.
+    let mut font = vec![0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+    font.extend(*b"OS/2");
+    font.extend([0, 0, 0, 0, 0, 0, 0, 28, 0, 0, 0, 10]);
+    font.extend([0; 10]);
+    std::fs::write(dir.path().join("a.ttf"), &font).unwrap();
+    std::fs::write(dir.path().join("a.woff"), b"wOFF").unwrap();
+    let mut theme = theme();
+    theme.fonts.body.family = "Acme".into();
+    theme.fonts.body.files = ["a.woff", "a.ttf"]
+        .map(|name| mdcv_theme::FontFile {
+            path: dir.path().join(name),
+            weight: "bold".into(),
+            style: "normal".into(),
+        })
+        .into();
+    let document = mdcv_core::parse("a\n").unwrap();
+    let rendered = render(&document, &theme, &RenderOptions::default()).unwrap();
+    let parts = unzip(&rendered.bytes);
+    let text = |name: &str| String::from_utf8(parts[name].clone()).unwrap();
+    let embedded = &elements(&text("word/fontTable.xml"), "w:embedBold")[0];
+    assert_eq!(embedded["w:fontKey"].len(), 38);
+    assert_ne!(parts["word/fonts/font1.odttf"], font);
+    assert!(text("word/settings.xml").contains("w:embedTrueTypeFonts"));
+    assert!(matches!(
+        rendered.diagnostics.as_slice(),
+        [Diagnostic::FontNotEmbedded { .. }]
+    ));
+}

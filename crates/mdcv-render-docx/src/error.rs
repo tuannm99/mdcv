@@ -4,6 +4,13 @@ use mdcv_ooxml::media::MediaError;
 /// the 1-based number of the `---`-separated part of the source.
 #[derive(Debug, thiserror::Error)]
 pub enum DocxError {
+    #[error("could not read font file '{path}': {source}")]
+    Font {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+
     #[error("slide {slide}: {source}")]
     Asset {
         slide: u32,

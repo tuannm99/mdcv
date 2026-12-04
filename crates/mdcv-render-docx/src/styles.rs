@@ -346,7 +346,7 @@ pub fn styles(theme: &Theme) -> Element {
     )
 }
 
-pub fn settings(theme: &Theme, footnotes: bool) -> Element {
+pub fn settings(theme: &Theme, footnotes: bool, fonts: bool) -> Element {
     let dark = slots_are_swapped(theme);
     let [bg1, t1, bg2, t2] = if dark {
         ["dark1", "light1", "dark2", "light2"]
@@ -375,6 +375,9 @@ pub fn settings(theme: &Theme, footnotes: bool) -> Element {
     if dark {
         // Word paints the page background only when asked to.
         root = root.child(Element::new("w:displayBackgroundShape"));
+    }
+    if fonts {
+        root = root.child(Element::new("w:embedTrueTypeFonts"));
     }
     root = root
         .child(value("w:defaultTabStop", LIST_INDENT))

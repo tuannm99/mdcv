@@ -13,6 +13,7 @@ use mdcv_theme::Theme;
 use crate::body::{BodyBuilder, Part, Sources};
 use crate::diagnostics::Diagnostic;
 use crate::error::{DocxError, DocxResult};
+use crate::fonts;
 use crate::page::{MARGIN, PAGE_HEIGHT, PAGE_WIDTH};
 use crate::styles::{self, NS_W};
 
@@ -117,7 +118,7 @@ pub fn render(
         footnotes,
         media,
         numbering,
-        diagnostics,
+        mut diagnostics,
         ..
     } = body;
     let numbered = document
@@ -168,6 +169,10 @@ pub fn render(
             &page_part("w:ftr", footer),
             footer_rels,
         )?;
+    }
+    let has_fonts = fonts::embed(theme, &mut package, &mut diagnostics)?;
+    if has_fonts {
+        rels.add(rel_type!("fontTable"), "fontTable.xml");
     }
     let has_footnotes = !footnotes.is_empty();
     if has_footnotes {
@@ -221,7 +226,7 @@ pub fn render(
     part(
         "word/settings.xml",
         word_type!("settings"),
-        &styles::settings(theme, has_footnotes),
+        &styles::settings(theme, has_footnotes, has_fonts),
     )?;
     part(
         "word/theme/theme1.xml",

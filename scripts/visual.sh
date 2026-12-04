@@ -50,6 +50,41 @@ render deck-dark examples/visual/deck.md dark docx
 render brand examples/custom-brand/deck.md examples/custom-brand/themes/acme pptx
 render brand examples/custom-brand/deck.md examples/custom-brand/themes/acme docx
 
+# A theme's font embedded in DOCX must be the one LibreOffice draws with. The font is
+# a copy under a name no system has.
+source_font=/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf
+if [ -f "$source_font" ] && python3 -c 'import fontTools' 2>/dev/null; then
+    mkdir -p "$out/embed/themes/embed/fonts"
+    python3 - "$source_font" "$out/embed/themes/embed/fonts/proof.ttf" <<'PYTHON'
+import sys
+from fontTools.ttLib import TTFont
+
+font = TTFont(sys.argv[1])
+names = {1: "Mdcvproof", 2: "Regular", 4: "Mdcvproof", 6: "Mdcvproof", 16: "Mdcvproof"}
+for record in font["name"].names:
+    if record.nameID in names:
+        record.string = names[record.nameID]
+font.save(sys.argv[2])
+PYTHON
+    cat >"$out/embed/themes/embed/theme.yaml" <<'YAML'
+name: embed
+extends: default
+fonts:
+  body:
+    family: "Mdcvproof"
+    weight: normal
+    files:
+      - path: fonts/proof.ttf
+YAML
+    printf 'Text in an embedded font.\n' >"$out/embed/deck.md"
+    render embedded "$out/embed/deck.md" "$out/embed/themes/embed" docx
+    pdffonts "$out/pdf-docx/embedded.pdf" | grep -qi mdcvproof ||
+        fail "the embedded font was not used"
+    rm -f "$out"/pages/embedded-docx-*.png
+else
+    echo "fontTools or DejaVu is missing; font embedding is not checked"
+fi
+
 # One page per slide, and the text LibreOffice reads back.
 pdf="$out/pdf-pptx/deck-default.pdf"
 if [ -s "$pdf" ]; then
