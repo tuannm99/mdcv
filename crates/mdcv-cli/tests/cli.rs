@@ -444,7 +444,12 @@ fn the_custom_brand_example_builds_every_format() {
                 target.to_str().unwrap(),
             ],
         );
-        assert!(ok && !stderr.contains("warning"), "{format}: {stderr}");
+        // Word has no equivalent for two of the theme's effects.
+        let unexpected = stderr
+            .lines()
+            .filter(|line| line.starts_with("warning") && !line.contains("not supported in DOCX"))
+            .count();
+        assert!(ok && unexpected == 0, "{format}: {stderr}");
     }
 }
 
