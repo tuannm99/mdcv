@@ -20,6 +20,9 @@ mdcv build examples/custom-brand/deck.md --to docx -o target/review/brand.docx
 PowerPoint:
 
 - [ ] Mọi file mở được, không có hộp thoại repair.
+- [ ] Slide màu nền tối (slide cuối của `deck.pptx`) đọc được, đổi theme vẫn ổn.
+- [ ] `brand.pptx`: ảnh nền, viền, đổ bóng đúng.
+- [ ] File build với `--split-overflow` tách hợp lý, không còn tràn.
 - [ ] Text và bảng sửa được; link bấm được.
 - [ ] Ảnh, ảnh SVG, sơ đồ rõ nét, đúng tỉ lệ; ảnh `cover` được cắt đúng.
 - [ ] Notes page hiện đúng ghi chú.
@@ -29,6 +32,7 @@ PowerPoint:
 
 Word:
 
+- [ ] Theme có font TTF đi kèm: máy không cài font vẫn hiện đúng, không báo lỗi.
 - [ ] Mở được; mục lục tự động nhận heading.
 - [ ] Footnote, header, footer, số trang, logo đúng.
 - [ ] Theme tối: nền trang hiện trên màn hình.
