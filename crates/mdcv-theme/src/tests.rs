@@ -145,3 +145,15 @@ fn child_overriding_single_color_keeps_the_rest_of_parent_colors() {
     // Untouched by `child`, inherited from `base`:
     assert_eq!(theme.colors.background, "#FFFFFF");
 }
+
+#[test]
+fn code_text_contrasts_with_the_code_background() {
+    let source = FsThemeSource::new(vec![repo_themes_dir()]);
+    let mut colors = load_theme(&source, "default").unwrap().colors;
+    // `default` sets the code background to the text color.
+    assert!(colors.code_background_is_dark());
+    assert_eq!(colors.code_foreground(), crate::CodeForeground::Background);
+    colors.code_background = "#F0F0F0".to_string();
+    assert!(!colors.code_background_is_dark());
+    assert_eq!(colors.code_foreground(), crate::CodeForeground::Text);
+}
