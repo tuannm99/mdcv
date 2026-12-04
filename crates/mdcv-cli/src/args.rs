@@ -105,6 +105,14 @@ pub struct ValidateArgs {
     #[arg(long = "asset-dir", value_name = "DIR")]
     pub asset_dirs: Vec<PathBuf>,
 
+    /// Project settings file.
+    #[arg(long, value_name = "FILE")]
+    pub config: Option<PathBuf>,
+
+    /// Download `https://` images with curl. Only for documents you trust.
+    #[arg(long)]
+    pub allow_remote_images: bool,
+
     /// Mermaid CLI executable. Defaults to `mmdc` on PATH.
     #[arg(long, value_name = "PATH", conflicts_with = "no_mermaid")]
     pub mmdc: Option<String>,
@@ -135,7 +143,7 @@ impl Format {
     }
 }
 
-#[derive(Debug, Args)]
+#[derive(Debug, Clone, Args)]
 pub struct BuildArgs {
     /// Markdown file to render.
     pub input: PathBuf,
@@ -181,6 +189,14 @@ pub struct BuildArgs {
     #[arg(long)]
     pub no_notes: bool,
 
+    /// Project settings file.
+    #[arg(long, value_name = "FILE")]
+    pub config: Option<PathBuf>,
+
+    /// Download `https://` images with curl. Only for documents you trust.
+    #[arg(long)]
+    pub allow_remote_images: bool,
+
     /// Mermaid CLI executable. Defaults to `mmdc` on PATH.
     #[arg(long, value_name = "PATH", conflicts_with = "no_mermaid")]
     pub mmdc: Option<String>,
@@ -213,6 +229,8 @@ impl ValidateArgs {
             slide_layouts: Vec::new(),
             page_breaks: false,
             no_notes: false,
+            config: self.config.clone(),
+            allow_remote_images: self.allow_remote_images,
             mmdc: self.mmdc.clone(),
             no_mermaid: self.no_mermaid,
             quiet: false,

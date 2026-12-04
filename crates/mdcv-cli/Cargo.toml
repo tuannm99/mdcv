@@ -21,6 +21,7 @@ mdcv-render-pptx = { path = "../mdcv-render-pptx" }
 mdcv-theme = { path = "../mdcv-theme" }
 clap.workspace = true
 serde_norway.workspace = true
+serde.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

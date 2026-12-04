@@ -473,3 +473,77 @@ fn themes_may_configure_mermaid() {
     assert!(!with("format: png").0);
     assert!(!with("colour: red").0);
 }
+
+#[test]
+fn a_config_file_supplies_theme_directories_and_defaults() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("project");
+    std::fs::create_dir_all(project.join("looks")).unwrap();
+    let run = |args: &[&str]| mdcv_in(dir.path(), args);
+    assert!(run(&["theme", "create", "acme", "--dir", "project/looks"]).0);
+    std::fs::write(dir.path().join("a.md"), "```mermaid\ngraph TD\n```\n").unwrap();
+    let config = project.join("mdcv.yaml");
+    std::fs::write(
+        &config,
+        "theme: acme\ntheme_dirs: [looks]\ndiagrams:\n  mermaid:\n    enabled: false\n",
+    )
+    .unwrap();
+    let build = [
+        "build",
+        "a.md",
+        "--to",
+        "pptx",
+        "-v",
+        "--config",
+        "project/mdcv.yaml",
+    ];
+    let (ok, _, stderr) = run(&build);
+    assert!(ok && stderr.contains("theme: acme"), "{stderr}");
+    assert!(stderr.contains("Mermaid diagram is missing"), "{stderr}");
+    for bad in ["mmdc: /bin/sh\n", "diagrams:\n  mermaid:\n    pink: 1\n"] {
+        std::fs::write(&config, bad).unwrap();
+        assert!(!run(&build).0, "{bad}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn remote_images_are_downloaded_only_when_allowed() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let picture = root.join("examples/visual/picture.png");
+    // Stands in for curl: copies a picture to the `--output` path.
+    let curl = dir.path().join("curl");
+    std::fs::write(
+        &curl,
+        format!(
+            "#!/bin/sh\nwhile [ \"$1\" != --output ]; do shift; done\ncp '{}' \"$2\"\n",
+            picture.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&curl, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(dir.path().join("a.md"), "![x](https://example.com/a.png)\n").unwrap();
+    std::fs::write(dir.path().join("b.md"), "![x](http://example.com/a.png)\n").unwrap();
+    let run = |input: &str, extra: &[&str]| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_mdcv"))
+            .current_dir(dir.path())
+            .env("PATH", format!("{}:/usr/bin:/bin", dir.path().display()))
+            .env("XDG_CACHE_HOME", dir.path().join("cache"))
+            .args(["build", input, "--to", "pptx"])
+            .args(extra)
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    let (ok, stderr) = run("a.md", &[]);
+    assert!(!ok && stderr.contains("--allow-remote-images"), "{stderr}");
+    let (ok, stderr) = run("a.md", &["--allow-remote-images"]);
+    assert!(ok, "{stderr}");
+    let (ok, stderr) = run("b.md", &["--allow-remote-images"]);
+    assert!(!ok && stderr.contains("only https"), "{stderr}");
+}

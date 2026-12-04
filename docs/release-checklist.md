@@ -51,7 +51,5 @@ Trình duyệt:
 
 - Directive đổi style của một thành phần: chưa làm.
 - Bo góc, và đổ bóng khối code trong DOCX: chưa làm.
-- Ảnh remote: chưa làm.
 - Nhúng font vào PPTX/DOCX: không làm.
 - Tràn nội dung trong PPTX chỉ ước lượng; không tách slide tự động.
-- Project config (`diagrams.mermaid` ở cấp dự án): chưa có; chỉ cấu hình qua theme.

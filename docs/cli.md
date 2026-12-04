@@ -78,3 +78,8 @@ Nếu truyền `--mmdc` mà không chạy được thì luôn là lỗi. Cache s
   [regions.md](regions.md) cho cả hai output.
 - Theme, scale của Mermaid đặt qua theme ([mermaid.md](mermaid.md)); timeout cố định.
 - Chưa có cấu hình dự án.
+
+## Cấu hình dự án và ảnh từ mạng
+
+`--config mdcv.yaml` và `--allow-remote-images` dùng được với `build` và `validate`:
+xem [ADR-0010](adr/0010-project-config-remote-images.md).

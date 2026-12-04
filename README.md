@@ -65,7 +65,8 @@ theme: corporate
 
 - `---` ngăn slide. Trong DOCX nội dung chảy liên tục (`--page-breaks` để sang trang).
 - `::: layout` và `::: <vùng>`: [docs/regions.md](docs/regions.md).
-- Ảnh PNG, JPEG, GIF, WebP, SVG; đường dẫn tính từ file Markdown. Không tải ảnh từ mạng.
+- Ảnh PNG, JPEG, GIF, WebP, SVG; đường dẫn tính từ file Markdown. Ảnh `https` chỉ tải khi bật
+  `--allow-remote-images`.
 - Khối code ` ```mermaid ` thành sơ đồ.
 - Ảnh có tuỳ chọn (`::: image`), ghi chú thuyết trình (`::: notes`), `header`,
   `footer`, `slide_numbers`: xem [docs/regions.md](docs/regions.md).

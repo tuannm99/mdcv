@@ -3,8 +3,10 @@
 
 mod args;
 mod build;
+mod config;
 mod diagrams;
 mod inspect;
+mod remote;
 mod theme_cmd;
 mod themes;
 

@@ -10,7 +10,7 @@ pub enum AssetError {
     OutsideAllowedDirs { path: String, root: String },
 
     #[error(
-        "remote asset sources are not supported yet: '{requested}' (GUIDE.md §10.2 requires explicit, opt-in configuration for this; mdcv never fetches a URL implicitly)"
+        "remote image '{requested}' was not downloaded; mdcv only fetches URLs with --allow-remote-images"
     )]
     RemoteNotSupported { requested: String },
 
