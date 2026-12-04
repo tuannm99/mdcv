@@ -3,18 +3,21 @@
 
 mod blocks;
 mod directives;
+mod footnotes;
 mod inline;
 
 use std::collections::BTreeMap;
 use std::iter::Peekable;
+use std::ops::Range;
 
 use pulldown_cmark::{Event, MetadataBlockKind, Options, Parser as CmarkParser};
 
 use crate::error::{ParseError, ParseResult};
 use crate::ir::{Block, BlockNode, Document, DocumentMetadata, Slide, SlideMetadata};
 use directives::{Directive, Kind};
+use footnotes::Footnotes;
 
-pub(crate) type EventIter<'a> = Peekable<pulldown_cmark::OffsetIter<'a>>;
+pub(crate) type EventIter<'a> = Peekable<std::vec::IntoIter<(Event<'a>, Range<usize>)>>;
 
 /// Options enabled: only extensions the Document IR actually has a representation
 /// for (GUIDE.md §2.1 frontmatter, §10 images, §11 Mermaid, standard tables). Footnotes,
@@ -23,16 +26,20 @@ pub(crate) type EventIter<'a> = Peekable<pulldown_cmark::OffsetIter<'a>>;
 /// content, which GUIDE.md principle 11 forbids. They are candidates for a later
 /// phase once the IR grows a representation for them.
 fn cmark_options() -> Options {
-    Options::ENABLE_TABLES | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
+    Options::ENABLE_TABLES | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS | Options::ENABLE_FOOTNOTES
 }
 
 #[derive(Default)]
-pub(crate) struct IdGen(u64);
+pub(crate) struct IdGen {
+    next: u64,
+    /// Definitions met while parsing, wherever they are nested.
+    pub(crate) footnotes: Footnotes,
+}
 
 impl IdGen {
     pub(crate) fn next(&mut self) -> u64 {
-        let id = self.0;
-        self.0 += 1;
+        let id = self.next;
+        self.next += 1;
         id
     }
 }
@@ -40,12 +47,18 @@ impl IdGen {
 /// Parse Markdown source into a renderer-independent [`Document`].
 pub fn parse(source: &str) -> ParseResult<Document> {
     let scanned = directives::scan(source)?;
-    let cmark = CmarkParser::new_ext(&scanned.source, cmark_options()).into_offset_iter();
-    let mut events: EventIter = cmark.peekable();
-    let mut ids = IdGen::default();
+    let mut events: Vec<_> = CmarkParser::new_ext(&scanned.source, cmark_options())
+        .into_offset_iter()
+        .collect();
+    let mut ids = IdGen {
+        footnotes: Footnotes::number(&mut events),
+        ..IdGen::default()
+    };
+    let mut events: EventIter = events.into_iter().peekable();
 
     let metadata = parse_frontmatter(&mut events)?;
-    let slides = parse_slides(&mut events, &mut ids, &scanned.directives)?;
+    let mut slides = parse_slides(&mut events, &mut ids, &scanned.directives)?;
+    ids.footnotes.place(&mut slides);
 
     Ok(Document { metadata, slides })
 }
@@ -143,6 +156,9 @@ fn parse_slides(
     let mut number = 1u32;
 
     loop {
+        if blocks::take_footnote(events, ids)? {
+            continue;
+        }
         match events.peek() {
             None => break,
             Some((Event::Rule, span)) if directives.contains_key(&span.start) => {
@@ -200,6 +216,7 @@ fn parse_slides(
                         layout: layout.take(),
                     },
                     blocks: std::mem::take(&mut current),
+                    footnotes: Vec::new(),
                     speaker_notes: Vec::new(),
                 });
                 number += 1;
@@ -234,6 +251,7 @@ fn parse_slides(
         span: slide_start..last_end.max(slide_start),
         metadata: SlideMetadata { number, layout },
         blocks: current,
+        footnotes: Vec::new(),
         speaker_notes: Vec::new(),
     });
 

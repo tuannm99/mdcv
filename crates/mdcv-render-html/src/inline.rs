@@ -37,6 +37,11 @@ impl Renderer<'_> {
             Inline::Image(image_ref) => self.render_img_tag(image_ref)?,
             Inline::SoftBreak => " ".to_string(),
             Inline::HardBreak => "<br>".to_string(),
+            Inline::FootnoteReference(number) => {
+                format!(
+                    r##"<sup class="mdcv-footnote-ref"><a href="#fn-{number}">{number}</a></sup>"##
+                )
+            }
         })
     }
 }

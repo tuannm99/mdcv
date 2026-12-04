@@ -381,3 +381,10 @@ mdcv không tự tải runtime (ADR-0004). Cần Node.js và
 `crates/mdcv-diagram/tests/fixtures/fake-mmdc.sh` từng được commit với mode `100644`,
 làm 10 test của `mdcv-diagram` fail với `PermissionDenied` (và thêm 1 test fail ở crate
 khác). Sau khi đổi thành `100755`, toàn bộ test pass.
+
+## Footnote
+
+Số tham chiếu viết nhỏ phía trên; nội dung nằm cuối vùng nội dung cuối cùng, cỡ chữ
+bằng 70%, và được tính vào cảnh báo tràn. Đây là chữ thường, không phải footer cố định
+ở đáy slide. Layout chỉ có tiêu đề không chứa được footnote nên được thay bằng layout
+mặc định, kèm cảnh báo.

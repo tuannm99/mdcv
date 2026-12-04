@@ -67,9 +67,9 @@ theme: corporate
 - `::: layout` và `::: <vùng>`: [docs/regions.md](docs/regions.md).
 - Ảnh PNG, JPEG, GIF, WebP, SVG; đường dẫn tính từ file Markdown. Không tải ảnh từ mạng.
 - Khối code ` ```mermaid ` thành sơ đồ.
-- Chưa hỗ trợ gạch ngang và task list: chúng hiện ra như chữ thường. Chưa hỗ trợ
-  footnote, và **đừng dùng**: một dòng `[^1]: ghi-chú` một từ bị hiểu là link, nội dung
-  ghi chú không hiện ra.
+- Footnote `[^1]`: HTML liệt kê cuối slide, PPTX đặt cuối vùng nội dung, DOCX dùng
+  footnote thật của Word.
+- Chưa hỗ trợ gạch ngang và task list: chúng hiện ra như chữ thường.
 
 ## Theme
 

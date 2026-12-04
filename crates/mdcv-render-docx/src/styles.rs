@@ -248,6 +248,18 @@ pub fn styles(theme: &Theme) -> Element {
             )),
     )
     .child(
+        style("paragraph", "FootnoteText", "footnote text")
+            .child(Element::new("w:pPr").child(spacing(0, 0, 240)))
+            .child(sizes(
+                Element::new("w:rPr"),
+                scale.half_points(body.size * CAPTION_SCALE),
+            )),
+    )
+    .child(
+        style("character", "FootnoteReference", "footnote reference")
+            .child(Element::new("w:rPr").child(value("w:vertAlign", "superscript"))),
+    )
+    .child(
         style("paragraph", "TableText", "Table Text")
             .child(Element::new("w:pPr").child(spacing(0, 0, 240))),
     )
@@ -296,7 +308,7 @@ pub fn styles(theme: &Theme) -> Element {
     )
 }
 
-pub fn settings(theme: &Theme) -> Element {
+pub fn settings(theme: &Theme, footnotes: bool) -> Element {
     let dark = slots_are_swapped(theme);
     let [bg1, t1, bg2, t2] = if dark {
         ["dark1", "light1", "dark2", "light2"]
@@ -326,16 +338,26 @@ pub fn settings(theme: &Theme) -> Element {
         // Word paints the page background only when asked to.
         root = root.child(Element::new("w:displayBackgroundShape"));
     }
-    root.child(value("w:defaultTabStop", LIST_INDENT))
-        .child(value("w:characterSpacingControl", "doNotCompress"))
-        .child(
-            // Without this Word opens the file in compatibility mode.
-            Element::new("w:compat").child(
-                Element::new("w:compatSetting")
-                    .attr("w:name", "compatibilityMode")
-                    .attr("w:uri", "http://schemas.microsoft.com/office/word")
-                    .attr("w:val", 15),
-            ),
-        )
-        .child(mapping)
+    root = root
+        .child(value("w:defaultTabStop", LIST_INDENT))
+        .child(value("w:characterSpacingControl", "doNotCompress"));
+    if footnotes {
+        root = root.child(
+            [-1, 0]
+                .into_iter()
+                .fold(Element::new("w:footnotePr"), |properties, id: i32| {
+                    properties.child(Element::new("w:footnote").attr("w:id", id))
+                }),
+        );
+    }
+    root.child(
+        // Without this Word opens the file in compatibility mode.
+        Element::new("w:compat").child(
+            Element::new("w:compatSetting")
+                .attr("w:name", "compatibilityMode")
+                .attr("w:uri", "http://schemas.microsoft.com/office/word")
+                .attr("w:val", 15),
+        ),
+    )
+    .child(mapping)
 }

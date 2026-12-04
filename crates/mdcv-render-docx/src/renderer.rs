@@ -10,7 +10,7 @@ use mdcv_ooxml::theme::{self as drawing_theme, NS_A};
 use mdcv_ooxml::xml::Element;
 use mdcv_theme::Theme;
 
-use crate::body::{BodyBuilder, Sources};
+use crate::body::{BodyBuilder, Part, Sources};
 use crate::diagnostics::Diagnostic;
 use crate::error::DocxResult;
 use crate::page::{MARGIN, PAGE_HEIGHT, PAGE_WIDTH};
@@ -114,12 +114,24 @@ pub fn render(
         .add(rel_type!("extended-properties"), "docProps/app.xml");
 
     let BodyBuilder {
-        rels,
+        part: Part { mut rels, .. },
+        footnote_part,
+        footnotes,
         media,
         numbering,
         diagnostics,
         ..
     } = body;
+    let has_footnotes = !footnotes.is_empty();
+    if has_footnotes {
+        rels.add(rel_type!("footnotes"), "footnotes.xml");
+        package.add_xml(
+            "word/footnotes.xml",
+            word_type!("footnotes"),
+            &footnotes_part(footnotes),
+            footnote_part.rels,
+        )?;
+    }
     package.add_xml(
         "word/document.xml",
         word_type!("document.main"),
@@ -142,7 +154,7 @@ pub fn render(
     part(
         "word/settings.xml",
         word_type!("settings"),
-        &styles::settings(theme),
+        &styles::settings(theme, has_footnotes),
     )?;
     part(
         "word/theme/theme1.xml",
@@ -171,6 +183,28 @@ pub fn render(
         bytes: package.into_zip()?,
         diagnostics,
     })
+}
+
+/// Word requires two special footnotes: the rules drawn above footnotes.
+fn footnotes_part(footnotes: Vec<Element>) -> Element {
+    let special = |id: i32, kind: &'static str, mark: &'static str| {
+        Element::new("w:footnote")
+            .attr("w:type", kind)
+            .attr("w:id", id)
+            .child(Element::new("w:p").child(Element::new("w:r").child(Element::new(mark))))
+    };
+    Element::new("w:footnotes")
+        .attr("xmlns:w", NS_W)
+        .attr("xmlns:r", NS_R)
+        .attr("xmlns:wp", NS_WP)
+        .attr("xmlns:a", NS_A)
+        .child(special(-1, "separator", "w:separator"))
+        .child(special(
+            0,
+            "continuationSeparator",
+            "w:continuationSeparator",
+        ))
+        .children(footnotes)
 }
 
 fn section() -> Element {

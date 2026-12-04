@@ -13,6 +13,7 @@ pub(crate) fn is_inline_leaf(event: &Event) -> bool {
             | Event::InlineHtml(_)
             | Event::SoftBreak
             | Event::HardBreak
+            | Event::FootnoteReference(_)
             | Event::Start(Tag::Strong)
             | Event::Start(Tag::Emphasis)
             | Event::Start(Tag::Link { .. })
@@ -32,6 +33,9 @@ fn parse_one_inline(events: &mut EventIter) -> ParseResult<(Inline, usize)> {
         Event::InlineHtml(text) => Inline::Text(text.into_string()),
         Event::SoftBreak => Inline::SoftBreak,
         Event::HardBreak => Inline::HardBreak,
+        Event::FootnoteReference(number) => {
+            Inline::FootnoteReference(number.parse().unwrap_or_default())
+        }
         Event::Start(Tag::Strong) => {
             let (inner, _) =
                 parse_inline_until(events, |e| matches!(e, Event::End(TagEnd::Strong)))?;
@@ -151,6 +155,7 @@ fn flatten_text(inline: &[Inline]) -> String {
             Inline::HardBreak => out.push('\n'),
             Inline::Link { inline, .. } => out.push_str(&flatten_text(inline)),
             Inline::Image(img) => out.push_str(&img.alt),
+            Inline::FootnoteReference(number) => out.push_str(&format!("[{number}]")),
         }
     }
     out

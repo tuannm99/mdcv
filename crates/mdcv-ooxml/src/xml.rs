@@ -42,6 +42,26 @@ impl Element {
         self
     }
 
+    pub fn name(&self) -> &str {
+        self.name
+    }
+
+    /// For a `w:p` whose first child is its `w:pPr`: replaces the paragraph style.
+    pub fn set_style(&mut self, style: &str) {
+        if let Some(properties) = self.children.first_mut() {
+            properties.children.retain(|child| child.name != "w:pStyle");
+            properties
+                .children
+                .insert(0, Element::new("w:pStyle").attr("w:val", style));
+        }
+    }
+
+    /// Inserts `child` after the first child, which holds an element's properties.
+    pub fn insert_after_properties(&mut self, child: Element) {
+        let at = self.children.len().min(1);
+        self.children.insert(at, child);
+    }
+
     /// Serializes `self` as a complete standalone XML part.
     pub fn to_document(&self) -> std::io::Result<Vec<u8>> {
         let mut writer = Writer::new(Vec::new());

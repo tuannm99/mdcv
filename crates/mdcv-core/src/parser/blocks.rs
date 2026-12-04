@@ -192,6 +192,21 @@ pub(crate) fn parse_block(
     }
 }
 
+/// Consumes a footnote definition at the cursor, if there is one. It is stored apart
+/// from the surrounding content.
+pub(crate) fn take_footnote(events: &mut EventIter, ids: &mut IdGen) -> ParseResult<bool> {
+    let Some((Event::Start(Tag::FootnoteDefinition(label)), _)) = events.peek() else {
+        return Ok(false);
+    };
+    let number = label.parse().unwrap_or_default();
+    events.next();
+    let (blocks, _) = parse_blocks_until(events, ids, |e| {
+        matches!(e, Event::End(TagEnd::FootnoteDefinition))
+    })?;
+    ids.footnotes.define(number, blocks);
+    Ok(true)
+}
+
 /// Repeatedly parses sibling blocks until `is_end` matches the next event, which is
 /// then consumed. Used for container content (blockquote, list item).
 fn parse_blocks_until(
@@ -204,6 +219,9 @@ fn parse_blocks_until(
     let mut blocks = Vec::new();
     let mut end = 0;
     loop {
+        if take_footnote(events, ids)? {
+            continue;
+        }
         match events.peek() {
             Some((event, span)) if is_end(event) => {
                 end = span.end;

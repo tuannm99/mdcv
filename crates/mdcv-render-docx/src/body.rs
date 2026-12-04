@@ -1,9 +1,11 @@
 //! Document IR → the children of `w:body`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use mdcv_core::ir::{Block, BlockNode, ColumnAlignment, ImageRef, Inline, Slide, TableBlock};
+use mdcv_core::ir::{
+    Block, BlockNode, ColumnAlignment, Footnote, ImageRef, Inline, Slide, TableBlock,
+};
 use mdcv_ooxml::media::{Graphic, MediaId, MediaStore, Mermaid};
 use mdcv_ooxml::package::{Relationships, HYPERLINK_REL, IMAGE_REL};
 use mdcv_ooxml::uri::external_uri;
@@ -105,15 +107,27 @@ pub struct Sources<'a> {
     pub mermaid: Option<&'a Mermaid<'a>>,
 }
 
+/// The relationships one XML part has collected.
+#[derive(Default)]
+pub struct Part {
+    pub rels: Relationships,
+    links: HashMap<String, String>,
+    media: HashMap<MediaId, String>,
+}
+
 pub struct BodyBuilder<'a> {
     theme: &'a Theme,
     sources: Sources<'a>,
-    pub rels: Relationships,
+    /// Relationships of the part being written.
+    pub part: Part,
+    /// Those of `word/footnotes.xml`, while the body is being written.
+    pub footnote_part: Part,
+    pub footnotes: Vec<Element>,
+    referenced: HashSet<u32>,
+    in_footnote: bool,
     pub media: MediaStore,
     pub numbering: Numbering,
     pub diagnostics: Vec<Diagnostic>,
-    links: HashMap<String, String>,
-    media_rels: HashMap<MediaId, String>,
     pictures: u32,
     slide: u32,
     blocks: Vec<Element>,
@@ -124,12 +138,17 @@ impl<'a> BodyBuilder<'a> {
         Self {
             theme,
             sources,
-            rels,
+            part: Part {
+                rels,
+                ..Part::default()
+            },
+            footnote_part: Part::default(),
+            footnotes: Vec::new(),
+            referenced: HashSet::new(),
+            in_footnote: false,
             media: MediaStore::default(),
             numbering: Numbering::default(),
             diagnostics: Vec::new(),
-            links: HashMap::new(),
-            media_rels: HashMap::new(),
             pictures: 0,
             slide: 0,
             blocks: Vec::new(),
@@ -141,9 +160,66 @@ impl<'a> BodyBuilder<'a> {
         for node in &slide.blocks {
             self.block(node, Context::default())?;
         }
+        for footnote in &slide.footnotes {
+            self.footnote(footnote)?;
+        }
         for _ in &slide.speaker_notes {
             self.unsupported("speaker note");
         }
+        Ok(())
+    }
+
+    /// A referenced footnote becomes a native Word footnote. One nothing refers to
+    /// has no anchor in Word, so it stays in the text.
+    fn footnote(&mut self, footnote: &Footnote) -> DocxResult<()> {
+        if !self.referenced.contains(&footnote.number) {
+            let mut content = Vec::new();
+            let label = format!("{}.", footnote.number);
+            push_text(&mut content, &label, &RunStyle::default(), None);
+            self.text_paragraph(Context::default(), content);
+            for node in &footnote.blocks {
+                self.block(node, Context::default())?;
+            }
+            return Ok(());
+        }
+        // Footnotes are a part of their own, with their own relationships.
+        let body = std::mem::take(&mut self.blocks);
+        std::mem::swap(&mut self.part, &mut self.footnote_part);
+        self.in_footnote = true;
+        let result = footnote
+            .blocks
+            .iter()
+            .try_for_each(|node| self.block(node, Context::default()));
+        self.in_footnote = false;
+        std::mem::swap(&mut self.part, &mut self.footnote_part);
+        let mut content = std::mem::replace(&mut self.blocks, body);
+        result?;
+        let mark = Element::new("w:r")
+            .child(Element::new("w:rPr").child(value("w:rStyle", "FootnoteReference")))
+            .child(Element::new("w:footnoteRef"))
+            .child(Element::new("w:t").attr("xml:space", "preserve").text(" "));
+        // The number opens the first paragraph; other openings get one of their own.
+        match content.first_mut() {
+            Some(first) if first.name() == "w:p" => {
+                first.set_style("FootnoteText");
+                first.insert_after_properties(mark);
+            }
+            _ => content.insert(
+                0,
+                paragraph(
+                    ParagraphSpec {
+                        style: Some("FootnoteText"),
+                        ..ParagraphSpec::default()
+                    },
+                    vec![mark],
+                ),
+            ),
+        }
+        self.footnotes.push(
+            Element::new("w:footnote")
+                .attr("w:id", footnote.number)
+                .children(content),
+        );
         Ok(())
     }
 
@@ -465,8 +541,8 @@ impl<'a> BodyBuilder<'a> {
     /// One relationship per media file.
     fn media_rel(&mut self, id: MediaId) -> String {
         let file = &self.media.get(id).file;
-        let rels = &mut self.rels;
-        self.media_rels
+        let Part { rels, media, .. } = &mut self.part;
+        media
             .entry(id)
             .or_insert_with(|| rels.add(IMAGE_REL, format!("media/{file}")))
             .clone()
@@ -525,9 +601,22 @@ impl<'a> BodyBuilder<'a> {
                     None => out.extend(self.inline(inline, style, width)?),
                 },
                 Inline::Image(image) => out.extend(self.image(image, width)?),
+                Inline::FootnoteReference(number) => out.push(self.footnote_reference(*number)),
             }
         }
         Ok(out)
+    }
+
+    /// Word allows one native reference per footnote, and none inside a footnote;
+    /// other mentions are the number in superscript.
+    fn footnote_reference(&mut self, number: u32) -> Element {
+        let run = Element::new("w:r")
+            .child(Element::new("w:rPr").child(value("w:rStyle", "FootnoteReference")));
+        if !self.in_footnote && self.referenced.insert(number) {
+            run.child(Element::new("w:footnoteReference").attr("w:id", number))
+        } else {
+            run.child(Element::new("w:t").text(&number.to_string()))
+        }
     }
 
     /// Returns the relationship id for `target`, reusing one per distinct URI.
@@ -539,9 +628,8 @@ impl<'a> BodyBuilder<'a> {
             });
             return None;
         };
-        let rels = &mut self.rels;
-        let id = self
-            .links
+        let Part { rels, links, .. } = &mut self.part;
+        let id = links
             .entry(uri)
             .or_insert_with_key(|uri| rels.add_external(HYPERLINK_REL, uri));
         Some(id.clone())

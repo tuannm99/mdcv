@@ -61,3 +61,10 @@ mdcv build target/docx-check/deck.md --to docx
 - Link nội bộ và đường dẫn tương đối chỉ giữ chữ (có cảnh báo).
 - PNG dự phòng của SVG dùng font trên máy build.
 - Chiều ngược lại (DOCX → Markdown) không thuộc phạm vi.
+
+## Footnote
+
+Footnote được tham chiếu thành footnote thật của Word (`word/footnotes.xml`, có
+relationship riêng cho link và ảnh bên trong). Word chỉ cho một tham chiếu cho mỗi
+footnote: lần nhắc sau là số viết nhỏ phía trên. Footnote không ai tham chiếu nằm
+trong thân văn bản ở slide chứa định nghĩa.
