@@ -6,7 +6,8 @@ Dùng chung cho mọi renderer (`mdcv-assets`).
 
 Tương đối với thư mục file Markdown, rồi tới từng `--asset-dir` theo thứ tự. File phải
 nằm trong thư mục gốc đã tìm thấy nó: `..` hoặc symlink thoát ra ngoài là lỗi. Ảnh
-`http(s)://` **chưa hỗ trợ**; mdcv không tự tải gì. Thiếu ảnh hoặc ảnh hỏng là lỗi.
+`https://` chỉ được tải khi bật `--allow-remote-images`
+([ADR-0010](adr/0010-project-config-remote-images.md)); mặc định mdcv không tải gì. Thiếu ảnh hoặc ảnh hỏng là lỗi.
 
 ## Định dạng
 

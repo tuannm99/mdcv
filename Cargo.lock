@@ -540,6 +540,7 @@ dependencies = [
  "mdcv-render-html",
  "mdcv-render-pptx",
  "mdcv-theme",
+ "serde",
  "serde_norway",
  "tempfile",
 ]

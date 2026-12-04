@@ -15,7 +15,8 @@ use mdcv_render_pptx::{Mermaid, PptxError, RenderOptions};
 use mdcv_theme::Theme;
 
 use crate::args::{BuildArgs, Format, ValidateArgs};
-use crate::{diagrams, themes};
+use crate::config::Config;
+use crate::{diagrams, remote, themes};
 
 const ASSET_PAGE: &str = "presentation.html";
 
@@ -144,6 +145,16 @@ pub fn validate(args: &ValidateArgs) -> Result<(), String> {
 
 /// Returns the number of warnings.
 fn execute(args: &BuildArgs, dry_run: bool) -> Result<usize, String> {
+    let config = match &args.config {
+        Some(path) => Config::load(path)?,
+        None => Config::default(),
+    };
+    // From here on, `args` carries what the command line and the config ask for.
+    let mut args = args.clone();
+    args.theme_dirs.extend(config.theme_dirs.clone());
+    args.asset_dirs.extend(config.asset_dirs.clone());
+    args.allow_remote_images |= config.remote_images;
+    args.no_mermaid |= !config.mermaid_enabled();
     let input = args.input.display();
     let source = read_source(&args.input)?;
     let mut document = mdcv_core::parse(&source).map_err(|e| format!("{input}: {e}"))?;
@@ -152,6 +163,14 @@ fn execute(args: &BuildArgs, dry_run: bool) -> Result<usize, String> {
             slide.speaker_notes.clear();
         }
     }
+
+    if args.allow_remote_images {
+        let directory = cache_dir().with_file_name("remote");
+        if remote::localize(&mut document, &directory)? > 0 {
+            args.asset_dirs.push(directory);
+        }
+    }
+    let args = &args;
 
     let markdown_dir = match args.input.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent.to_path_buf(),
@@ -168,9 +187,13 @@ fn execute(args: &BuildArgs, dry_run: bool) -> Result<usize, String> {
             markdown_dir.join(name).display().to_string()
         }
         (None, Some(name)) => name.clone(),
-        (None, None) => "default".to_string(),
+        (None, None) => config
+            .theme
+            .clone()
+            .unwrap_or_else(|| "default".to_string()),
     };
-    let theme = themes::theme(&theme_dirs, &theme_name).map_err(|e| e.to_string())?;
+    let mut theme = themes::theme(&theme_dirs, &theme_name).map_err(|e| e.to_string())?;
+    config.apply_mermaid(&mut theme.elements);
     let diagrams = diagrams::options(&theme)?;
 
     let job = Job {
