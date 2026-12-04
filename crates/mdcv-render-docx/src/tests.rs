@@ -441,3 +441,15 @@ fn code_in_a_known_language_is_highlighted() {
     assert!(colors("```rust\nfn main() { let a = \"x\"; }\n```\n") > 0);
     assert_eq!(colors("```\nfn main() { let a = \"x\"; }\n```\n"), 0);
 }
+
+#[test]
+fn a_slide_background_is_reported() {
+    let rendered = build("::: background #000000\n\na\n");
+    assert_eq!(
+        rendered.diagnostics,
+        [Diagnostic::Unsupported {
+            slide: 1,
+            kind: "slide background"
+        }]
+    );
+}

@@ -27,7 +27,11 @@ pub(crate) type EventIter<'a> = Peekable<std::vec::IntoIter<(Event<'a>, Range<us
 /// content, which GUIDE.md principle 11 forbids. They are candidates for a later
 /// phase once the IR grows a representation for them.
 fn cmark_options() -> Options {
-    Options::ENABLE_TABLES | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS | Options::ENABLE_FOOTNOTES
+    Options::ENABLE_TABLES
+        | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
+        | Options::ENABLE_FOOTNOTES
+        // Only adds `> [!NOTE]` alerts.
+        | Options::ENABLE_GFM
 }
 
 #[derive(Default)]
@@ -200,6 +204,7 @@ fn parse_slides(
     let mut slides = Vec::new();
     let mut current = Vec::new();
     let mut layout: Option<String> = None;
+    let mut background: Option<String> = None;
     let mut region: Option<OpenRegion> = None;
     let mut notes = Vec::new();
     let mut slide_start = 0usize;
@@ -223,6 +228,17 @@ fn parse_slides(
                         }
                         if layout.replace(name.clone()).is_some() {
                             return Err(invalid(directive.line, "second `layout` on this slide"));
+                        }
+                    }
+                    Kind::Background(color) => {
+                        if region.is_some() {
+                            return Err(invalid(directive.line, "`background` inside a region"));
+                        }
+                        if background.replace(color.clone()).is_some() {
+                            return Err(invalid(
+                                directive.line,
+                                "second `background` on this slide",
+                            ));
                         }
                     }
                     Kind::Open(name) => {
@@ -284,6 +300,7 @@ fn parse_slides(
                     metadata: SlideMetadata {
                         number,
                         layout: layout.take(),
+                        background: background.take(),
                     },
                     blocks: std::mem::take(&mut current),
                     footnotes: Vec::new(),
@@ -319,7 +336,11 @@ fn parse_slides(
     slides.push(Slide {
         id: ids.next(),
         span: slide_start..last_end.max(slide_start),
-        metadata: SlideMetadata { number, layout },
+        metadata: SlideMetadata {
+            number,
+            layout,
+            background,
+        },
         blocks: current,
         footnotes: Vec::new(),
         speaker_notes: notes,

@@ -103,3 +103,20 @@ fit: cover
 ratio: 21:9
 caption: A cropped picture
 :::
+
+---
+
+::: background #0F172A
+
+# A dark slide
+
+> [!WARNING]
+> Back up first, then read [the guide](https://example.com).
+
+| Item | Count |
+|------|------:|
+| A    |     1 |
+
+```rust
+let x = "dark";
+```

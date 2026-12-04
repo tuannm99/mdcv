@@ -50,9 +50,23 @@ pub fn render(
         // A single flowing page needs no number.
         let number = (numbered && document.slides.len() > 1).then_some(slide.metadata.number);
         body.push_str(&page_footer(document.metadata.footer.as_deref(), number));
-        let current_class = if index == 0 { " mdcv-current" } else { "" };
+        let mut current_class = if index == 0 { " mdcv-current" } else { "" }.to_string();
+        let mut style = String::new();
+        if let Some(color) = &slide.metadata.background {
+            let ink = theme.colors.on_background(color);
+            style = format!(r#" style="--mdcv-slide-background:{color}""#);
+            if ink.inverted {
+                current_class.push_str(" mdcv-inverted");
+            }
+            if ink.is_faint() {
+                renderer.warnings.push(format!(
+                    "slide {}: text is hard to read on the background {color}",
+                    slide.metadata.number
+                ));
+            }
+        }
         slides_html.push_str(&format!(
-            r#"<section class="mdcv-slide{current_class}" data-index="{index}">{body}</section>"#
+            r#"<section class="mdcv-slide{current_class}"{style} data-index="{index}">{body}</section>"#
         ));
     }
 

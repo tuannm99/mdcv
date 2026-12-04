@@ -425,3 +425,35 @@ fn deep_nesting_is_an_error_instead_of_a_stack_overflow() {
     }
     assert!(parse(&("> ".repeat(50) + "a")).is_ok());
 }
+
+#[test]
+fn background_applies_to_its_slide_only() {
+    let doc = parse("::: background #0f172a\n\na\n\n---\n\nb\n").unwrap();
+    assert_eq!(
+        doc.slides[0].metadata.background.as_deref(),
+        Some("#0F172A")
+    );
+    assert_eq!(doc.slides[1].metadata.background, None);
+    for markdown in [
+        "::: background\n",
+        "::: background red\n",
+        "::: background #12345\n",
+        "::: background #000000\n::: background #000000\n",
+        "::: left\n::: background #000000\n:::\n",
+    ] {
+        assert!(parse(markdown).is_err(), "{markdown}");
+    }
+}
+
+#[test]
+fn alerts_become_quotes_that_name_their_kind() {
+    let doc = parse("> [!WARNING]\n> Careful.\n").unwrap();
+    let Block::Blockquote(blocks) = &doc.slides[0].blocks[0].block else {
+        panic!("not a quote");
+    };
+    assert_eq!(
+        blocks[0].block,
+        Block::Paragraph(vec![Inline::Strong(vec![Inline::Text("Warning".into())])])
+    );
+    assert_eq!(blocks.len(), 2);
+}

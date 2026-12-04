@@ -1238,3 +1238,17 @@ fn code_in_a_known_language_is_highlighted() {
     assert!(colors("```rust\nfn main() { let a = \"x\"; }\n```\n") > 0);
     assert_eq!(colors("```\nfn main() { let a = \"x\"; }\n```\n"), 0);
 }
+
+#[test]
+fn a_slide_background_overrides_color_slots_when_dark() {
+    let rendered = build("::: background #000000\n\n# a\n\n---\n\n::: background #FEFEFE\n\nb\n\n---\n\n::: background #777777\n\nc\n");
+    let parts = unzip(&rendered.bytes);
+    let slide = |n: u32| parts[&format!("ppt/slides/slide{n}.xml")].as_str();
+    assert_eq!(elements(slide(1), "a:overrideClrMapping")[0]["tx1"], "lt1");
+    assert!(slide(2).contains("a:masterClrMapping"));
+    assert!(slide(2).contains(r#"val="FEFEFE""#));
+    assert!(rendered
+        .diagnostics
+        .iter()
+        .any(|d| matches!(d, Diagnostic::FaintBackground { slide: 3, .. })));
+}

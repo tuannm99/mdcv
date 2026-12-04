@@ -164,6 +164,21 @@ a {{ color: var(--mdcv-color-accent); }}
   overflow: auto;
 }}
 
+/* A slide whose own background calls for the theme's background color as ink. */
+.mdcv-inverted {{
+  --mdcv-color-text: {background};
+  --mdcv-color-primary: {background};
+  --mdcv-color-secondary: {background};
+  --mdcv-color-muted: {background};
+  --mdcv-color-accent: {background};
+  --mdcv-color-border: {background};
+  --mdcv-color-surface: transparent;
+  color: {background};
+}}
+.mdcv-inverted a {{ text-decoration: underline; }}
+/* Diagrams are drawn for the theme's own background. */
+.mdcv-inverted figure.mdcv-diagram {{ background: {background}; }}
+
 .mdcv-row {{
   display: flex;
   gap: 2rem;

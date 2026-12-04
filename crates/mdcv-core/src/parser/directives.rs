@@ -17,10 +17,13 @@ use crate::ir::Figure;
 const MARKER: &str = ":::";
 const LAYOUT_KEYWORD: &str = "layout";
 const IMAGE_KEYWORD: &str = "image";
+const BACKGROUND_KEYWORD: &str = "background";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Kind {
     Layout(String),
+    /// `::: background #RRGGBB`.
+    Background(String),
     Open(String),
     Close,
     /// A whole `::: image` block, ending at byte `end`.
@@ -156,8 +159,19 @@ fn parse_line(rest: &str) -> Result<Kind, String> {
     match words.as_slice() {
         [LAYOUT_KEYWORD, name] => valid_name(name).map(Kind::Layout),
         [LAYOUT_KEYWORD, ..] => Err("expected `::: layout <name>`".to_string()),
+        [BACKGROUND_KEYWORD, color] => valid_color(color).map(Kind::Background),
+        [BACKGROUND_KEYWORD, ..] => Err("expected `::: background #RRGGBB`".to_string()),
         [name] => valid_name(name).map(Kind::Open),
         _ => Err("expected a single region name".to_string()),
+    }
+}
+
+fn valid_color(color: &str) -> Result<String, String> {
+    match color.strip_prefix('#') {
+        Some(digits) if digits.len() == 6 && digits.chars().all(|c| c.is_ascii_hexdigit()) => {
+            Ok(color.to_ascii_uppercase())
+        }
+        _ => Err(format!("`{color}` is not a color; write it as #RRGGBB")),
     }
 }
 

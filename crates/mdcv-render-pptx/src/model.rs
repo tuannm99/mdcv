@@ -107,6 +107,10 @@ pub struct Title {
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SlideContent {
+    /// The slide's own background.
+    pub background: Option<String>,
+    /// `bg1`/`tx1` and `bg2`/`tx2` change places on this slide.
+    pub inverted: bool,
     pub title: Option<Title>,
     /// The segments of each content region, in the template's order.
     pub bodies: Vec<Vec<Segment>>,

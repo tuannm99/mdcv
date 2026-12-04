@@ -54,7 +54,7 @@ render brand examples/custom-brand/deck.md examples/custom-brand/themes/acme doc
 pdf="$out/pdf-pptx/deck-default.pdf"
 if [ -s "$pdf" ]; then
     pages=$(pdfinfo "$pdf" | awk '/^Pages:/ {print $2}')
-    [ "$pages" -eq 7 ] || fail "expected 7 pages, found $pages"
+    [ "$pages" -eq 8 ] || fail "expected 8 pages, found $pages"
     pdftotext "$pdf" "$out/deck.txt"
     for text in "Visual regression" "A footnote below the content" "Automated releases" \
         "A cropped picture" "Regression"; do
