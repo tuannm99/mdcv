@@ -355,15 +355,8 @@ mdcv không tự tải runtime (ADR-0004). Cần Node.js và
 
 ## Giới hạn hiện tại
 
-- Ảnh: chưa có cú pháp `::: image` (GUIDE §10.5), nên chưa chỉnh được kích thước,
-  `cover` hay cắt ảnh (§10.7 mục 6–7). GIF được nhúng nguyên file, PowerPoint sẽ chạy
-  ảnh động (GUIDE muốn khung tĩnh). Chưa hỗ trợ ảnh remote.
-- PNG dự phòng của SVG dùng font trên máy build: thiếu font thì chữ đổi font (quan
-  sát được trên WSL: yêu cầu Arial, ra font có chân), và output có thể khác nhau giữa
-  các máy. Chỉ phiên bản không đọc được SVG mới dùng bản này.
 - Table: không tách bảng dài sang slide khác; chưa có gộp ô. PowerPoint có thể làm
   hàng cao hơn ước lượng.
-- Chưa giới hạn kích thước file ảnh đầu vào.
 - Ảnh, bảng nằm trong list hoặc quote không giữ mức thụt lề.
 - Vùng nội dung là text box, không phải placeholder của PowerPoint.
 - Chiều cao chỉ **ước lượng** theo số ký tự (không có font metrics; ký tự rộng như CJK
@@ -371,10 +364,9 @@ mdcv không tự tải runtime (ADR-0004). Cần Node.js và
   shape vẫn có thể chồng nhau.
 - Không kiểm tra tràn theo chiều ngang (dòng được giả định tự xuống hàng).
 - Code không có syntax highlighting.
-- `elements.bullet.color` và `elements.page_number` trong theme chưa được dùng; chưa
-  có số slide, header, footer.
-- Speaker notes chưa render (IR cũng chưa trích xuất notes).
-- Công cụ tạm `examples/skeleton.rs` đã được thay bằng [`mdcv build`](cli.md).
+- `elements.bullet.color` trong theme chưa được dùng.
+- Ảnh: xem [asset-pipeline.md](asset-pipeline.md). Ảnh, ghi chú, số slide:
+  [regions.md](regions.md).
 
 ## Ghi chú liên quan
 

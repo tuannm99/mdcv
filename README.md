@@ -100,27 +100,40 @@ fonts:
 mdcv build deck.md --to pptx --theme cong-ty
 ```
 
-`mdcv` tìm theme trong `themes/` cạnh file Markdown và trong thư mục hiện tại. Font
-không được nhúng vào file: máy mở file cần có font đó.
+`mdcv` tìm theme trong `themes/` cạnh file Markdown và trong thư mục hiện tại. Theme
+có thể kèm logo và file font ([docs/custom-branding.md](docs/custom-branding.md)); font
+chỉ nhúng vào HTML.
 
 ## Giới hạn chính
 
-- Chưa chỉnh được kích thước, cắt ảnh; chưa có số slide, header, footer, ghi chú
-  thuyết trình.
+- **Phần lớn tính năng chưa được kiểm tra bằng Microsoft PowerPoint và Word**; CI chỉ
+  kiểm tra bằng LibreOffice.
 - PPTX và DOCX chưa tô màu cú pháp code.
 - Chiều cao nội dung trong PPTX chỉ được ước lượng; xem cảnh báo tràn.
-- Sơ đồ Mermaid chỉ đổi giữa bộ màu sáng và tối, chưa lấy đúng màu của theme.
+- Sơ đồ Mermaid chọn được bộ màu qua theme, nhưng chưa lấy đúng bảng màu của theme.
 
 ## Tài liệu
 
 | | |
 |---|---|
+| [docs/markdown-syntax.md](docs/markdown-syntax.md) | Cú pháp, ví dụ đầy đủ |
+| [docs/regions.md](docs/regions.md) | Directive: layout, vùng, ảnh, ghi chú |
 | [docs/cli.md](docs/cli.md) | Lệnh và tùy chọn |
-| [docs/regions.md](docs/regions.md) | Layout và vùng nội dung |
+| [docs/theme-system.md](docs/theme-system.md) | Theme |
+| [docs/custom-branding.md](docs/custom-branding.md) | Thương hiệu riêng |
+| [docs/font-management.md](docs/font-management.md) | Font |
+| [docs/layout-system.md](docs/layout-system.md) | Layout |
+| [docs/asset-pipeline.md](docs/asset-pipeline.md) | Ảnh |
+| [docs/mermaid.md](docs/mermaid.md) | Sơ đồ |
+| [docs/html-renderer.md](docs/html-renderer.md) | HTML |
 | [docs/pptx-renderer.md](docs/pptx-renderer.md) | PowerPoint |
 | [docs/docx-renderer.md](docs/docx-renderer.md) | Word |
+| [docs/document-ir.md](docs/document-ir.md) | Document IR |
+| [docs/performance.md](docs/performance.md) | Hiệu năng, giới hạn tài nguyên |
+| [docs/visual-testing.md](docs/visual-testing.md) | Kiểm tra hình ảnh |
+| [docs/release-checklist.md](docs/release-checklist.md) | Checklist phát hành, giới hạn đã biết |
 | [ARCHITECTURE.md](ARCHITECTURE.md), [docs/adr/](docs/adr/) | Kiến trúc và quyết định |
-| [ROADMAP.md](ROADMAP.md) | Tiến độ |
+| [ROADMAP.md](ROADMAP.md), [CONTRIBUTING.md](CONTRIBUTING.md) | Tiến độ, đóng góp |
 
 ## Phát triển
 

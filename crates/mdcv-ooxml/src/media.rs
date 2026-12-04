@@ -167,14 +167,14 @@ impl MediaStore {
         };
 
         let mut svg = None;
-        // PNG, JPEG and GIF are embedded as they are (GUIDE.md §10.4).
+        // PNG and JPEG are embedded as they are (GUIDE.md §10.4).
         let raster = match record.format {
             ImageFormat::Png => self.add("png", "image/png", bytes),
             ImageFormat::Jpeg => self.add("jpeg", "image/jpeg", bytes),
-            ImageFormat::Gif => self.add("gif", "image/gif", bytes),
-            // Older PowerPoint versions cannot read WebP.
-            ImageFormat::WebP => {
-                let png = webp_to_png(&bytes).map_err(convert)?;
+            // GIF is a still frame for now (GUIDE.md §10.1), and older PowerPoint
+            // versions cannot read WebP.
+            ImageFormat::Gif | ImageFormat::WebP => {
+                let png = to_png(&bytes).map_err(convert)?;
                 self.add("png", "image/png", png)
             }
             ImageFormat::Svg => {
@@ -253,9 +253,9 @@ impl MediaStore {
     }
 }
 
-fn webp_to_png(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    let image = image::load_from_memory_with_format(bytes, image::ImageFormat::WebP)
-        .map_err(|error| error.to_string())?;
+/// The image, or its first frame, as a PNG.
+fn to_png(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    let image = image::load_from_memory(bytes).map_err(|error| error.to_string())?;
     let mut png = Cursor::new(Vec::new());
     image
         .write_to(&mut png, image::ImageFormat::Png)

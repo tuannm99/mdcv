@@ -1,5 +1,29 @@
 # Đề xuất kiến trúc mdcv
 
+## Trạng thái hiện tại (2026-12-04)
+
+Phần từ mục 1 trở đi là **đề xuất ban đầu** của Phase 0, giữ lại làm lịch sử. Hiện
+trạng:
+
+| Crate | Trách nhiệm | Phụ thuộc nội bộ |
+|---|---|---|
+| `mdcv-core` | Document IR, parser | |
+| `mdcv-assets` | tìm, kiểm tra, khử trùng ảnh | |
+| `mdcv-theme` | schema, kế thừa, validate theme | |
+| `mdcv-layout` | layout, gán nội dung vào vùng | core |
+| `mdcv-diagram` | chạy `mmdc`, cache | |
+| `mdcv-ooxml` | package, XML, media, theme DrawingML dùng chung cho Office | assets, diagram, theme |
+| `mdcv-render-html` | HTML | core, theme, layout, assets, diagram |
+| `mdcv-render-pptx` | PPTX | core, theme, layout, ooxml |
+| `mdcv-render-docx` | DOCX | core, theme, ooxml |
+| `mdcv-cli` | lệnh `mdcv` | tất cả |
+
+Khác đề xuất: thêm `mdcv-ooxml` và `mdcv-render-docx`
+([ADR-0006](docs/adr/0006-docx-output.md)); `mdcv-layout` phụ thuộc `mdcv-core` để HTML
+và PPTX gán vùng giống nhau ([ADR-0007](docs/adr/0007-region-syntax.md)); IR không có
+`sections` ([docs/document-ir.md](docs/document-ir.md)).
+
+
 Đây là đề xuất kiến trúc cho Phase 0, theo yêu cầu ở `GUIDE.md` §19/§23. Đây là một đề
 xuất để review, chưa được triển khai. Các quyết định về dependency được ghi lại dưới
 dạng ADR trong `docs/adr/`; nghiên cứu làm căn cứ nằm ở `docs/research/`.

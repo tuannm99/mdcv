@@ -32,5 +32,5 @@ tempfile = "3"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 quick-xml = "0.42"
 resvg = "0.49"
-image = { version = "0.25", default-features = false, features = ["png", "webp"] }
+image = { version = "0.25", default-features = false, features = ["gif", "png", "webp"] }
 clap = { version = "4", features = ["derive"] }
