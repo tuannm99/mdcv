@@ -1,9 +1,13 @@
 //! Inline pictures.
 
 use mdcv_ooxml::media::Crop;
+use mdcv_ooxml::style;
 use mdcv_ooxml::theme::NS_A;
 use mdcv_ooxml::xml::Element;
+use mdcv_theme::ComponentStyle;
 
+/// EMU.
+const EFFECT_ROOM: i64 = 152_400;
 const NS_PIC: &str = "http://schemas.openxmlformats.org/drawingml/2006/picture";
 const SVG_EXTENSION: &str = "{96DAC541-7B7A-43D3-8B79-37D633B846F1}";
 const SVG_NAMESPACE: &str = "http://schemas.microsoft.com/office/drawing/2016/SVG/main";
@@ -15,6 +19,7 @@ pub struct Picture<'a> {
     pub svg_rel: Option<&'a str>,
     pub alt: &'a str,
     pub crop: Crop,
+    pub look: &'a ComponentStyle,
     /// EMU.
     pub width: i64,
     pub height: i64,
@@ -69,7 +74,9 @@ pub fn run(picture: &Picture) -> Element {
                     Element::new("a:prstGeom")
                         .attr("prst", "rect")
                         .child(Element::new("a:avLst")),
-                ),
+                )
+                .children(picture.look.border.as_ref().map(style::line))
+                .children(picture.look.shadow.then(style::shadow)),
         );
     let inline = ["distT", "distB", "distL", "distR"]
         .into_iter()
@@ -77,6 +84,16 @@ pub fn run(picture: &Picture) -> Element {
             element.attr(side, 0)
         })
         .child(extent("wp:extent"))
+        // Room for a border and shadow, which draw outside the picture.
+        .children(
+            (picture.look.border.is_some() || picture.look.shadow).then(|| {
+                ["l", "t", "r", "b"]
+                    .into_iter()
+                    .fold(Element::new("wp:effectExtent"), |element, side| {
+                        element.attr(side, EFFECT_ROOM)
+                    })
+            }),
+        )
         .child(
             Element::new("wp:docPr")
                 .attr("id", picture.id)

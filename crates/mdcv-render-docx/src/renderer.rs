@@ -84,6 +84,12 @@ pub fn render(
         body.slide(slide)?;
     }
 
+    if theme.background_image.is_some() {
+        body.theme_not_supported("the background image");
+    }
+    if theme.components.code_block.shadow {
+        body.theme_not_supported("the code block shadow");
+    }
     let blocks = body.take_blocks();
     let logo = theme
         .logo

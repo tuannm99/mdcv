@@ -9,8 +9,17 @@ colors:
 
 assets:
   logo: assets/logo.svg
+  background: assets/background.png
 
 elements:
   logo:
     position: top-right
     height: 0.35
+  image:
+    border: {color: "#0F766E", width: 1.5}
+    shadow: true
+  code_block:
+    border: {color: "#B45309", width: 2}
+    shadow: true
+  table:
+    border: {color: "#0F766E", width: 1}

@@ -1,7 +1,7 @@
 //! `word/styles.xml` and `word/settings.xml`. Formatting lives in named styles so that
 //! a reader can restyle the whole document in Word. Child order follows the schema.
 
-use mdcv_theme::{CodeForeground, Theme, TypeStyle};
+use mdcv_theme::{CodeForeground, ComponentStyle, Theme, TypeStyle};
 
 use mdcv_ooxml::theme::slots_are_swapped;
 use mdcv_ooxml::xml::Element;
@@ -43,6 +43,14 @@ pub fn border(name: &'static str, rgb: &str, size: u32, space: u32) -> Element {
         .attr("w:sz", size)
         .attr("w:space", space)
         .attr("w:color", hex(rgb))
+}
+
+/// Color and width (eighths of a point) of a component's border.
+fn component_border<'a>(look: &'a ComponentStyle, color: &'a str) -> (&'a str, u32) {
+    match &look.border {
+        Some(border) => (&border.color, (border.width * 8.0).round().max(2.0) as u32),
+        None => (color, 4),
+    }
 }
 
 fn theme_fonts(kind: &str) -> Element {
@@ -193,10 +201,12 @@ pub fn styles(theme: &Theme) -> Element {
         CodeForeground::Background => (&colors.background, "background1"),
     };
     // Equal borders make Word draw consecutive code paragraphs as one padded box.
+    let (code_edge, code_width) =
+        component_border(&theme.components.code_block, &colors.code_background);
     let code_box = ["w:top", "w:left", "w:bottom", "w:right"]
         .into_iter()
         .fold(Element::new("w:pBdr"), |boxed, side| {
-            boxed.child(border(side, &colors.code_background, 4, 4))
+            boxed.child(border(side, code_edge, code_width, 4))
         });
 
     root.child(
@@ -314,7 +324,9 @@ pub fn styles(theme: &Theme) -> Element {
                     ]
                     .into_iter()
                     .fold(Element::new("w:tblBorders"), |all, side| {
-                        all.child(border(side, &colors.border, 4, 0))
+                        let (color, width) =
+                            component_border(&theme.components.table, &colors.border);
+                        all.child(border(side, color, width, 0))
                     }),
                 )
                 .child(

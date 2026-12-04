@@ -4,6 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use base64::Engine as _;
+use mdcv_assets::AssetRecord;
 use mdcv_theme::Theme;
 
 use crate::error::{HtmlError, HtmlResult};
@@ -72,28 +73,9 @@ impl Renderer<'_> {
             }
         }
         if let Some(logo) = &theme.logo {
-            let not_found = || HtmlError::UnsupportedFont {
-                path: logo.path.display().to_string(),
-            };
-            let (directory, name) = logo
-                .path
-                .parent()
-                .zip(logo.path.file_name().and_then(|n| n.to_str()))
-                .ok_or_else(not_found)?;
-            let id = self.registry.resolve_and_register(directory, &[], name)?;
-            let record = self
-                .registry
-                .get(id)
-                .expect("resolve_and_register always registers the id it returns")
-                .clone();
+            let (record, url) = self.theme_image(&logo.path, "logo")?;
             let height = in_to_px(logo.height);
             let width = height * record.aspect_ratio();
-            let url = self.stylesheet_url(
-                "images",
-                format!("logo.{}", record.format.as_str()),
-                crate::images::mime_type(record.format),
-                read(&record.resolved_path)?,
-            );
             let vertical = if logo.position.is_top() {
                 "top"
             } else {
@@ -108,7 +90,39 @@ impl Renderer<'_> {
                 ".mdcv-slide::after {{ content: \"\"; position: absolute; {vertical}: 10px; {horizontal}: var(--mdcv-slide-padding); width: {width:.1}px; height: {height:.1}px; background: url(\"{url}\") center / contain no-repeat; print-color-adjust: exact; -webkit-print-color-adjust: exact; }}\n"
             ));
         }
+        if let Some(path) = &theme.background_image {
+            let (_, url) = self.theme_image(path, "background")?;
+            // `section` outranks the `background` shorthand of the base rules; a slide
+            // with its own background drops the image.
+            css.push_str(&format!(
+                "section.mdcv-slide {{ background-image: url(\"{url}\"); background-size: cover; background-position: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }}\nsection.mdcv-slide[style] {{ background-image: none; }}\n"
+            ));
+        }
         Ok(css)
+    }
+
+    /// Registers a theme's image and returns it with the URL the stylesheet uses.
+    fn theme_image(&mut self, path: &Path, stem: &str) -> HtmlResult<(AssetRecord, String)> {
+        let not_found = || HtmlError::UnsupportedFont {
+            path: path.display().to_string(),
+        };
+        let (directory, name) = path
+            .parent()
+            .zip(path.file_name().and_then(|n| n.to_str()))
+            .ok_or_else(not_found)?;
+        let id = self.registry.resolve_and_register(directory, &[], name)?;
+        let record = self
+            .registry
+            .get(id)
+            .expect("resolve_and_register always registers the id it returns")
+            .clone();
+        let url = self.stylesheet_url(
+            "images",
+            format!("{stem}.{}", record.format.as_str()),
+            crate::images::mime_type(record.format),
+            read(&record.resolved_path)?,
+        );
+        Ok((record, url))
     }
 }
 

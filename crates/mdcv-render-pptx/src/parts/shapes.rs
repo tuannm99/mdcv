@@ -137,9 +137,15 @@ pub fn text_box(
         .child(transform(shape.frame))
         .child(rectangle());
     if matches!(kind, TextBox::Code) {
+        let look = &theme.components.code_block;
+        let outline = match &look.border {
+            Some(border) => mdcv_ooxml::style::line(border),
+            None => Element::new("a:ln").child(scheme_fill("accent5")),
+        };
         properties = properties
             .child(scheme_fill("accent6"))
-            .child(Element::new("a:ln").child(scheme_fill("accent5")));
+            .child(outline)
+            .children(look.shadow.then(mdcv_ooxml::style::shadow));
     }
     Element::new("p:sp")
         .child(

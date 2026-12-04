@@ -2,6 +2,8 @@
 //! [`ThemeError`] naming exactly which field is missing or invalid (GUIDE.md
 //! principle 8: "configuration is validated before rendering").
 
+use std::path::PathBuf;
+
 use crate::error::{ThemeError, ThemeResult};
 use crate::resolved::{
     Colors, FontFile, FontSpec, Fonts, Logo, LogoPosition, PageNumber, Slide, Spacing, Theme,
@@ -46,7 +48,22 @@ pub(crate) fn finalize(requested: &str, merged: ThemeFile) -> ThemeResult<Theme>
     let assets = merged.assets.unwrap_or_default();
     let logo = finalize_logo(&name, &assets, &elements)?;
 
+    let components = crate::components::finalize(&name, &elements)?;
+    let background_image = match assets.get("background") {
+        None => None,
+        Some(value) => Some(PathBuf::from(value.as_str().ok_or_else(|| {
+            ThemeError::InvalidValue {
+                name: name.clone(),
+                field: "assets.background".to_string(),
+                value: String::new(),
+                reason: "expected a file path".to_string(),
+            }
+        })?)),
+    };
+
     Ok(Theme {
+        components,
+        background_image,
         page_number,
         logo,
         name,
@@ -162,7 +179,7 @@ fn finalize_page_number(theme: &str, elements: &serde_norway::Mapping) -> ThemeR
     Ok(PageNumber { enabled, color })
 }
 
-fn hex_color(theme: &str, field: &str, value: String) -> ThemeResult<String> {
+pub(crate) fn hex_color(theme: &str, field: &str, value: String) -> ThemeResult<String> {
     let valid = value.starts_with('#')
         && matches!(value.len(), 7 | 9)
         && value[1..].chars().all(|c| c.is_ascii_hexdigit());

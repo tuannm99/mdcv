@@ -45,3 +45,24 @@ PPTX và DOCX đảo slot màu, DOCX tô nền trang và Mermaid dùng bộ màu
 
 - `slide.background` và `colors.background` nên giống nhau.
 - Chỉ nền một màu; chưa có ảnh nền hay gradient.
+
+## Viền, đổ bóng, ảnh nền
+
+```yaml
+assets:
+  background: assets/background.png   # sau mọi slide; cắt cho khít, không kéo méo
+elements:
+  image:                              # ảnh và sơ đồ
+    border: {color: "#0F766E", width: 1.5}   # width tính bằng point, tối đa 12
+    shadow: true
+  code_block:
+    border: {color: "#B45309", width: 2}
+    shadow: true
+  table:                              # bảng chỉ có viền
+    border: {color: "#0F766E", width: 1}
+```
+
+DOCX không có ảnh nền sau trang và không đổ bóng khối code: có cảnh báo. Slide dùng
+`::: background` không hiện ảnh nền. Ảnh nền không làm đổi màu chữ, nên người làm theme
+phải tự giữ chữ đọc được. Khoá lạ trong ba mục trên là lỗi. Ví dụ:
+[examples/custom-brand](../examples/custom-brand/themes/acme/theme.yaml).

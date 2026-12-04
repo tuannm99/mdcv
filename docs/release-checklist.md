@@ -50,7 +50,7 @@ Trình duyệt:
 ## Giới hạn đã biết
 
 - Directive đổi style của một thành phần: chưa làm.
-- Viền, đổ bóng, ảnh nền trong theme: chưa làm.
+- Bo góc, và đổ bóng khối code trong DOCX: chưa làm.
 - Ảnh remote: chưa làm.
 - Nhúng font vào PPTX/DOCX: không làm.
 - Tràn nội dung trong PPTX chỉ ước lượng; không tách slide tự động.

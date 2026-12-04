@@ -117,13 +117,11 @@ fn locate_files(file: &mut ThemeFile, theme: &str, directory: &Path) -> ThemeRes
             }
         }
     }
-    if let Some(logo) = file
-        .assets
-        .as_mut()
-        .and_then(|assets| assets.get_mut("logo"))
-    {
-        if let Some(path) = logo.as_str() {
-            *logo = locate("assets.logo", path)?.into();
+    for (key, field) in [("logo", "assets.logo"), ("background", "assets.background")] {
+        if let Some(value) = file.assets.as_mut().and_then(|assets| assets.get_mut(key)) {
+            if let Some(path) = value.as_str() {
+                *value = locate(field, path)?.into();
+            }
         }
     }
     Ok(())

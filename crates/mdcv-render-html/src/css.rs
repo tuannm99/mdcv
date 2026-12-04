@@ -67,6 +67,38 @@ pre.mdcv-code-block code.code {
 }
 ";
 
+/// Borders and shadows a theme sets on components.
+pub fn components(theme: &Theme) -> String {
+    let parts = &theme.components;
+    [
+        (
+            "figure.mdcv-image img, figure.mdcv-diagram svg",
+            &parts.image,
+        ),
+        ("pre.mdcv-code-block", &parts.code_block),
+        ("th, td", &parts.table),
+    ]
+    .into_iter()
+    .map(|(selector, look)| {
+        let mut rules = String::new();
+        if let Some(border) = &look.border {
+            rules.push_str(&format!(
+                "border: {}pt solid {};",
+                border.width, border.color
+            ));
+        }
+        if look.shadow {
+            rules.push_str("box-shadow: 0 3pt 6pt rgba(0, 0, 0, 0.3);");
+        }
+        if rules.is_empty() {
+            rules
+        } else {
+            format!("{selector} {{ {rules} }}\n")
+        }
+    })
+    .collect()
+}
+
 /// Renders the full stylesheet: a `:root` block of CSS custom properties generated
 /// from `theme`, followed by base element rules built on top of those variables.
 pub fn generate(theme: &Theme) -> String {

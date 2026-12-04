@@ -10,3 +10,6 @@ description = "Declarative, renderer-independent Theme Engine for mdcv"
 thiserror.workspace = true
 serde.workspace = true
 serde_norway.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
