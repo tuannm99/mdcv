@@ -266,3 +266,23 @@ fn directive_errors_name_the_file_and_line() {
         "{stderr}"
     );
 }
+
+#[test]
+fn docx_builds_and_rejects_slide_options() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("note.md"), "# T\n\na\n\n---\n\nb\n").unwrap();
+    let run = |extra: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_mdcv"))
+            .current_dir(dir.path())
+            .args(["build", "note.md", "--to"])
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    assert!(run(&["docx", "--page-breaks"]).status.success());
+    assert!(std::fs::read(dir.path().join("note.docx"))
+        .unwrap()
+        .starts_with(b"PK"));
+    assert!(!run(&["docx", "--layout", "quote"]).status.success());
+    assert!(!run(&["pptx", "--page-breaks"]).status.success());
+}

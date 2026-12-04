@@ -1,6 +1,6 @@
 # ADR-0006: Xuất Markdown ra DOCX
 
-Trạng thái: **Đề xuất** (chờ duyệt)
+Trạng thái: Đã chấp nhận
 Ngày: 2026-12-04
 
 ## Bối cảnh
@@ -72,10 +72,12 @@ Theme: màu và font ghi vào `theme1.xml` và `styles.xml`; cỡ chữ, khoản
 | D.3 | Table, code, blockquote |
 | D.4 | Ảnh và Mermaid |
 
-## Câu hỏi cần quyết
+## Đã quyết (2026-12-04)
 
-1. Đúng là chiều Markdown → DOCX?
-2. Tự sinh (đề xuất) hay dùng `docx-rs`?
-3. `---` mặc định có ngắt trang không?
-4. Khổ giấy A4 hay Letter; có đưa cấu hình trang vào theme không?
-5. Làm vào lúc nào so với cú pháp region và Phase 8?
+Duyệt theo đề xuất: Markdown → DOCX; tự sinh OOXML dùng chung với PPTX; `---` mặc định
+không ngắt trang (`--page-breaks` để bật); khổ A4, chưa đưa vào theme.
+
+## Điều chỉnh khi triển khai
+
+Cỡ chữ và khoảng cách của theme tính cho slide, nên được co theo tỉ lệ để body là
+11 pt. Chi tiết khác: [docs/docx-renderer.md](../docx-renderer.md).

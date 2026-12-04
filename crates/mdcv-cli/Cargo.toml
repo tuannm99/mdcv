@@ -15,6 +15,7 @@ mdcv-assets = { path = "../mdcv-assets" }
 mdcv-core = { path = "../mdcv-core" }
 mdcv-diagram = { path = "../mdcv-diagram" }
 mdcv-layout = { path = "../mdcv-layout" }
+mdcv-render-docx = { path = "../mdcv-render-docx" }
 mdcv-render-html = { path = "../mdcv-render-html" }
 mdcv-render-pptx = { path = "../mdcv-render-pptx" }
 mdcv-theme = { path = "../mdcv-theme" }

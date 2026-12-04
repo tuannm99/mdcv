@@ -41,8 +41,9 @@ Bổ sung (2026-12-04):
 
 - CI trên GitHub Actions (`.github/workflows/ci.yml`): `fmt`, `clippy`, `test`, và một job
   chạy với `mmdc` thật (`scripts/smoke-mermaid.sh` chạy được cả ở máy local).
-- Output DOCX: mở rộng phạm vi ngoài `GUIDE.md`, đang chờ duyệt tại
-  `docs/adr/0006-docx-output.md`. Chưa viết code.
+- Output DOCX (mở rộng ngoài `GUIDE.md`, [ADR-0006](docs/adr/0006-docx-output.md)):
+  code + test xong, **chưa kiểm tra bằng Word**. Xem
+  [docs/docx-renderer.md](docs/docx-renderer.md).
 
 ## Checkpoint báo cáo (mỗi phase, theo GUIDE §20)
 

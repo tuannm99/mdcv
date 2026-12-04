@@ -9,7 +9,9 @@ use std::io::Cursor;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+pub use mdcv_assets::AssetError;
 use mdcv_assets::{AssetId, AssetRegistry, ImageFormat};
+pub use mdcv_diagram::DiagramError;
 use mdcv_diagram::{DiagramCache, DiagramOptions, DiagramRenderer, OutputFormat};
 use resvg::{tiny_skia, usvg};
 

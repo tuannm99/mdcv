@@ -1,0 +1,183 @@
+//! Assembles a [`Document`] and a [`Theme`] into a DOCX package.
+
+use std::path::PathBuf;
+
+use mdcv_core::ir::Document;
+use mdcv_ooxml::doc_props;
+use mdcv_ooxml::media::Mermaid;
+use mdcv_ooxml::package::{Package, Relationships};
+use mdcv_ooxml::theme::{self as drawing_theme, NS_A};
+use mdcv_ooxml::xml::Element;
+use mdcv_theme::Theme;
+
+use crate::body::{BodyBuilder, Sources};
+use crate::diagnostics::Diagnostic;
+use crate::error::DocxResult;
+use crate::page::{MARGIN, PAGE_HEIGHT, PAGE_WIDTH};
+use crate::styles::{self, NS_W};
+
+const NS_R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const NS_WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+
+#[derive(Default)]
+pub struct RenderOptions<'a> {
+    /// Directory of the Markdown file; relative image paths are resolved from it.
+    pub markdown_dir: Option<PathBuf>,
+    /// Further directories images may be loaded from, searched in order.
+    pub asset_dirs: Vec<PathBuf>,
+    /// How to render Mermaid diagrams.
+    pub mermaid: Option<Mermaid<'a>>,
+    /// Start a new page at every `---`.
+    pub page_breaks: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct RenderedDocx {
+    /// The complete `.docx` file.
+    pub bytes: Vec<u8>,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+macro_rules! rel_type {
+    ($name:literal) => {
+        concat!(
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/",
+            $name
+        )
+    };
+}
+
+macro_rules! word_type {
+    ($name:literal) => {
+        concat!(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.",
+            $name,
+            "+xml"
+        )
+    };
+}
+
+const CORE_PROPS_REL: &str =
+    "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
+
+pub fn render(
+    document: &Document,
+    theme: &Theme,
+    options: &RenderOptions,
+) -> DocxResult<RenderedDocx> {
+    let mut rels = Relationships::default();
+    rels.add(rel_type!("styles"), "styles.xml");
+    rels.add(rel_type!("numbering"), "numbering.xml");
+    rels.add(rel_type!("settings"), "settings.xml");
+    rels.add(rel_type!("theme"), "theme/theme1.xml");
+
+    let sources = Sources {
+        markdown_dir: options.markdown_dir.as_deref(),
+        asset_dirs: &options.asset_dirs,
+        mermaid: options.mermaid.as_ref(),
+    };
+    let mut body = BodyBuilder::new(theme, sources, rels);
+    for (index, slide) in document.slides.iter().enumerate() {
+        if options.page_breaks && index > 0 {
+            body.page_break();
+        }
+        body.slide(slide)?;
+    }
+
+    let root = Element::new("w:document")
+        .attr("xmlns:w", NS_W)
+        .attr("xmlns:r", NS_R)
+        .attr("xmlns:wp", NS_WP)
+        .attr("xmlns:a", NS_A)
+        .child(
+            Element::new("w:body")
+                .children(body.take_blocks())
+                .child(section()),
+        );
+
+    let mut package = Package::default();
+    package
+        .root_rels()
+        .add(rel_type!("officeDocument"), "word/document.xml");
+    package.root_rels().add(CORE_PROPS_REL, "docProps/core.xml");
+    package
+        .root_rels()
+        .add(rel_type!("extended-properties"), "docProps/app.xml");
+
+    let BodyBuilder {
+        rels,
+        media,
+        numbering,
+        diagnostics,
+        ..
+    } = body;
+    package.add_xml(
+        "word/document.xml",
+        word_type!("document.main"),
+        &root,
+        rels,
+    )?;
+    let mut part = |path: &str, content_type, element: &Element| {
+        package.add_xml(path, content_type, element, Relationships::default())
+    };
+    part(
+        "word/styles.xml",
+        word_type!("styles"),
+        &styles::styles(theme),
+    )?;
+    part(
+        "word/numbering.xml",
+        word_type!("numbering"),
+        &numbering.to_element(),
+    )?;
+    part(
+        "word/settings.xml",
+        word_type!("settings"),
+        &styles::settings(),
+    )?;
+    part(
+        "word/theme/theme1.xml",
+        "application/vnd.openxmlformats-officedocument.theme+xml",
+        &drawing_theme::theme(theme),
+    )?;
+    part(
+        "docProps/core.xml",
+        "application/vnd.openxmlformats-package.core-properties+xml",
+        &doc_props::core(document.metadata.title.as_deref()),
+    )?;
+    part(
+        "docProps/app.xml",
+        "application/vnd.openxmlformats-officedocument.extended-properties+xml",
+        &doc_props::app(),
+    )?;
+    for item in media.into_media() {
+        package.add_binary(
+            format!("word/media/{}", item.file),
+            item.content_type,
+            item.bytes,
+        );
+    }
+
+    Ok(RenderedDocx {
+        bytes: package.into_zip()?,
+        diagnostics,
+    })
+}
+
+fn section() -> Element {
+    let margins = ["w:top", "w:right", "w:bottom", "w:left"]
+        .into_iter()
+        .fold(Element::new("w:pgMar"), |element, side| {
+            element.attr(side, MARGIN)
+        })
+        .attr("w:header", MARGIN / 2)
+        .attr("w:footer", MARGIN / 2)
+        .attr("w:gutter", 0);
+    Element::new("w:sectPr")
+        .child(
+            Element::new("w:pgSz")
+                .attr("w:w", PAGE_WIDTH)
+                .attr("w:h", PAGE_HEIGHT),
+        )
+        .child(margins)
+}

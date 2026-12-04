@@ -3,7 +3,11 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 #[derive(Debug, Parser)]
-#[command(name = "mdcv", version, about = "Markdown to HTML and PowerPoint")]
+#[command(
+    name = "mdcv",
+    version,
+    about = "Markdown to HTML, PowerPoint and Word"
+)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Command,
@@ -19,6 +23,7 @@ pub enum Command {
 pub enum Format {
     Html,
     Pptx,
+    Docx,
 }
 
 impl Format {
@@ -26,6 +31,7 @@ impl Format {
         match self {
             Self::Html => "html",
             Self::Pptx => "pptx",
+            Self::Docx => "docx",
         }
     }
 }
@@ -68,11 +74,16 @@ pub struct BuildArgs {
     #[arg(long = "slide-layout", value_name = "N=NAME", value_parser = parse_slide_layout)]
     pub slide_layouts: Vec<(u32, String)>,
 
+    /// DOCX only: start a new page at every `---`.
+    #[arg(long)]
+    pub page_breaks: bool,
+
     /// Mermaid CLI executable. Defaults to `mmdc` on PATH.
     #[arg(long, value_name = "PATH", conflicts_with = "no_mermaid")]
     pub mmdc: Option<String>,
 
-    /// Do not run Mermaid CLI. HTML renders diagrams in the browser; PPTX omits them.
+    /// Do not run Mermaid CLI. HTML renders diagrams in the browser; PPTX and DOCX
+    /// omit them.
     #[arg(long)]
     pub no_mermaid: bool,
 
