@@ -362,3 +362,67 @@ fn no_notes_keeps_speaker_notes_out() {
     assert!(build(&[]).contains("secret-note"));
     assert!(!build(&["--no-notes"]).contains("secret-note"));
 }
+
+fn mdcv_in(dir: &std::path::Path, args: &[&str]) -> (bool, String, String) {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_mdcv"))
+        .current_dir(dir)
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        output.status.success(),
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn a_created_theme_is_listed_valid_and_usable() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| mdcv_in(dir.path(), args);
+    assert!(run(&["theme", "create", "acme", "--extends", "dark"]).0);
+    assert!(!run(&["theme", "create", "acme"]).0);
+    assert!(!run(&["theme", "create", "../x"]).0);
+    assert!(!run(&["theme", "create", "default"]).0);
+    let (ok, listed, _) = run(&["theme", "list"]);
+    assert!(ok && listed.contains("acme") && listed.contains("built-in"));
+    let (ok, _, stderr) = run(&["theme", "validate", "acme"]);
+    assert!(ok, "{stderr}");
+    let (ok, shown, _) = run(&["theme", "inspect", "acme"]);
+    assert!(ok && shown.contains("two-columns: ") && shown.contains("background: #0B1120"));
+    std::fs::write(dir.path().join("a.md"), "# T\n").unwrap();
+    assert!(run(&["build", "a.md", "--to", "pptx", "--theme", "acme"]).0);
+    assert!(!run(&["theme", "validate", "missing"]).0);
+}
+
+#[test]
+fn validate_writes_nothing_and_strict_fails_on_warnings() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| mdcv_in(dir.path(), args);
+    std::fs::write(dir.path().join("a.md"), "::: layout nowhere\n\ntext\n").unwrap();
+    let (ok, _, stderr) = run(&["validate", "a.md"]);
+    assert!(ok && stderr.contains("nowhere"), "{stderr}");
+    assert!(!run(&["validate", "a.md", "--strict"]).0);
+    std::fs::write(dir.path().join("b.md"), "![x](missing.png)\n").unwrap();
+    assert!(!run(&["validate", "b.md"]).0);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+}
+
+#[test]
+fn inspect_and_version_report() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("a.md"),
+        "---\ntitle: Deck\n---\n\n# One\n\n![i](x.png)\n\n---\n\ntext\n",
+    )
+    .unwrap();
+    let (ok, out, _) = mdcv_in(dir.path(), &["inspect", "a.md"]);
+    assert!(
+        ok && out.contains("slides: 2") && out.contains("1. One [1 image(s)]"),
+        "{out}"
+    );
+    let (ok, out, _) = mdcv_in(dir.path(), &["version", "--mmdc", "/nonexistent"]);
+    assert!(ok && out.starts_with("mdcv ") && out.contains("mermaid: "));
+    let (ok, _, stderr) = mdcv_in(dir.path(), &["build", "a.md", "--to", "html", "-v", "-q"]);
+    assert!(!ok, "{stderr}");
+}

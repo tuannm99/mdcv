@@ -17,6 +17,105 @@ pub struct Cli {
 pub enum Command {
     /// Render a Markdown file.
     Build(BuildArgs),
+    /// Check that a Markdown file renders, without writing anything.
+    Validate(ValidateArgs),
+    /// Show the structure of a Markdown file.
+    Inspect {
+        /// Markdown file to read.
+        input: PathBuf,
+    },
+    /// List, inspect, check and create themes.
+    #[command(subcommand)]
+    Theme(ThemeCommand),
+    /// Print the version and what Mermaid rendering will use.
+    Version {
+        /// Mermaid CLI executable. Defaults to `mmdc` on PATH.
+        #[arg(long, value_name = "PATH")]
+        mmdc: Option<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ThemeCommand {
+    /// List built-in themes and those found on disk.
+    List(ThemeDirs),
+    /// Show a theme after inheritance is applied.
+    Inspect {
+        /// Theme name or directory.
+        theme: String,
+        #[command(flatten)]
+        dirs: ThemeDirs,
+    },
+    /// Check a theme and its layouts.
+    Validate {
+        /// Theme name or directory.
+        theme: String,
+        #[command(flatten)]
+        dirs: ThemeDirs,
+    },
+    /// Start a new theme based on an existing one.
+    Create {
+        /// Lowercase letters, digits and `-`.
+        name: String,
+        /// Theme to start from.
+        #[arg(long, default_value = "default")]
+        extends: String,
+        /// Directory the theme's own directory is created in.
+        #[arg(long, default_value = "themes")]
+        dir: PathBuf,
+        #[command(flatten)]
+        dirs: ThemeDirs,
+    },
+}
+
+#[derive(Debug, Args)]
+pub struct ThemeDirs {
+    /// Additional directory to search for themes (repeatable).
+    #[arg(long = "theme-dir", value_name = "DIR")]
+    pub theme_dirs: Vec<PathBuf>,
+}
+
+impl ThemeDirs {
+    /// `--theme-dir` first, then `./themes`.
+    pub fn search_path(&self) -> Vec<PathBuf> {
+        let mut dirs = self.theme_dirs.clone();
+        dirs.push(PathBuf::from("themes"));
+        dirs
+    }
+}
+
+#[derive(Debug, Args)]
+pub struct ValidateArgs {
+    /// Markdown file to check.
+    pub input: PathBuf,
+
+    /// Output format whose limitations are checked.
+    #[arg(long, value_enum, default_value = "pptx")]
+    pub to: Format,
+
+    /// Theme name or directory. Overrides the `theme` frontmatter key.
+    #[arg(long)]
+    pub theme: Option<String>,
+
+    /// Additional directory to search for themes (repeatable).
+    #[arg(long = "theme-dir", value_name = "DIR")]
+    pub theme_dirs: Vec<PathBuf>,
+
+    /// Additional directory to load images from (repeatable).
+    #[arg(long = "asset-dir", value_name = "DIR")]
+    pub asset_dirs: Vec<PathBuf>,
+
+    /// Mermaid CLI executable. Defaults to `mmdc` on PATH.
+    #[arg(long, value_name = "PATH", conflicts_with = "no_mermaid")]
+    pub mmdc: Option<String>,
+
+    /// Do not run Mermaid CLI.
+    #[arg(long)]
+    pub no_mermaid: bool,
+
+    /// Fail when there are warnings.
+    #[arg(long)]
+    pub strict: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -92,8 +191,34 @@ pub struct BuildArgs {
     pub no_mermaid: bool,
 
     /// Print errors only.
-    #[arg(short, long)]
+    #[arg(short, long, conflicts_with = "verbose")]
     pub quiet: bool,
+
+    /// Also print what is being used and how long it took.
+    #[arg(short, long)]
+    pub verbose: bool,
+}
+
+impl ValidateArgs {
+    pub fn as_build(&self) -> BuildArgs {
+        BuildArgs {
+            input: self.input.clone(),
+            to: self.to,
+            output: None,
+            theme: self.theme.clone(),
+            theme_dirs: self.theme_dirs.clone(),
+            asset_dirs: self.asset_dirs.clone(),
+            assets: false,
+            layout: None,
+            slide_layouts: Vec::new(),
+            page_breaks: false,
+            no_notes: false,
+            mmdc: self.mmdc.clone(),
+            no_mermaid: self.no_mermaid,
+            quiet: false,
+            verbose: false,
+        }
+    }
 }
 
 fn parse_slide_layout(value: &str) -> Result<(u32, String), String> {

@@ -1,6 +1,8 @@
 //! The `build` command.
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use mdcv_assets::AssetRegistry;
 use mdcv_core::ir::{Block, BlockNode, Document};
@@ -14,7 +16,7 @@ use mdcv_render_html::{OutputMode, RenderContext};
 use mdcv_render_pptx::{Mermaid, PptxError, RenderOptions};
 use mdcv_theme::Theme;
 
-use crate::args::{BuildArgs, Format};
+use crate::args::{BuildArgs, Format, ValidateArgs};
 use crate::themes;
 
 const ASSET_PAGE: &str = "presentation.html";
@@ -26,16 +28,29 @@ struct Job<'a> {
     theme: Theme,
     theme_name: String,
     theme_dirs: Vec<PathBuf>,
+    /// Render everything but write nothing.
+    dry_run: bool,
+    warnings: Cell<usize>,
 }
 
 impl Job<'_> {
     fn warn(&self, message: impl std::fmt::Display) {
+        self.warnings.set(self.warnings.get() + 1);
         if !self.args.quiet {
             eprintln!("warning: {message}");
         }
     }
 
+    fn detail(&self, message: impl std::fmt::Display) {
+        if self.args.verbose {
+            eprintln!("{message}");
+        }
+    }
+
     fn write(&self, path: &Path, bytes: &[u8]) -> Result<(), String> {
+        if self.dry_run {
+            return Ok(());
+        }
         if same_file(path, &self.args.input) {
             return Err(format!(
                 "refusing to overwrite the input file '{}'",
@@ -51,7 +66,8 @@ impl Job<'_> {
     }
 
     fn done(&self, path: &Path) {
-        if !self.args.quiet {
+        self.detail(format!("output: {}", path.display()));
+        if !self.args.quiet && !self.dry_run {
             eprintln!("wrote {}", path.display());
         }
     }
@@ -114,9 +130,35 @@ impl Job<'_> {
 
 pub fn run(args: &BuildArgs) -> Result<(), String> {
     check_flags(args)?;
+    let started = Instant::now();
+    execute(args, false)?;
+    if args.verbose {
+        eprintln!("finished in {:.2?}", started.elapsed());
+    }
+    Ok(())
+}
+
+/// Renders in memory and reports what a build would.
+pub fn validate(args: &ValidateArgs) -> Result<(), String> {
+    let mut build = args.as_build();
+    if !build.no_mermaid && build.mmdc.is_none() && MmdcBackend::new().version().is_err() {
+        eprintln!("warning: Mermaid CLI is not available, so diagrams are not checked");
+        build.no_mermaid = true;
+    }
+    let warnings = execute(&build, true)?;
     let input = args.input.display();
-    let source = std::fs::read_to_string(&args.input)
-        .map_err(|e| format!("could not read '{input}': {e}"))?;
+    match warnings {
+        0 => eprintln!("{input}: ok"),
+        count if args.strict => return Err(format!("{input}: {count} warning(s)")),
+        count => eprintln!("{input}: ok with {count} warning(s)"),
+    }
+    Ok(())
+}
+
+/// Returns the number of warnings.
+fn execute(args: &BuildArgs, dry_run: bool) -> Result<usize, String> {
+    let input = args.input.display();
+    let source = read_source(&args.input)?;
     let mut document = mdcv_core::parse(&source).map_err(|e| format!("{input}: {e}"))?;
     if args.no_notes {
         for slide in &mut document.slides {
@@ -150,12 +192,27 @@ pub fn run(args: &BuildArgs) -> Result<(), String> {
         theme,
         theme_name,
         theme_dirs,
+        dry_run,
+        warnings: Cell::new(0),
     };
+    job.detail(format!("theme: {}", job.theme.name));
+    job.detail(format!("slides: {}", job.document.slides.len()));
+    if has_mermaid(&job.document) && !args.no_mermaid {
+        match job.backend().version() {
+            Ok(version) => job.detail(format!("mermaid: mmdc {version}")),
+            Err(error) => job.detail(format!("mermaid: {error}")),
+        }
+    }
     match args.to {
         Format::Html => html(&job),
         Format::Pptx => pptx(&job),
         Format::Docx => docx(&job),
-    }
+    }?;
+    Ok(job.warnings.get())
+}
+
+pub fn read_source(input: &Path) -> Result<String, String> {
+    std::fs::read_to_string(input).map_err(|e| format!("could not read '{}': {e}", input.display()))
 }
 
 /// Rejects options that the chosen format would silently ignore.
