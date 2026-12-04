@@ -8,8 +8,8 @@ use std::io::{Cursor, Write};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
-use super::xml::Element;
-use crate::error::PptxResult;
+use crate::error::OoxmlResult;
+use crate::xml::Element;
 
 const RELS_CONTENT_TYPE: &str = "application/vnd.openxmlformats-package.relationships+xml";
 
@@ -96,7 +96,7 @@ impl Package {
         content_type: &'static str,
         root: &Element,
         rels: Relationships,
-    ) -> PptxResult<()> {
+    ) -> OoxmlResult<()> {
         self.parts.push(Part {
             path: path.into(),
             content_type,
@@ -138,10 +138,10 @@ impl Package {
     /// Writes the ZIP container. Output is deterministic: entry order follows
     /// insertion order and timestamps are fixed (the `zip` crate's `time` feature is
     /// off).
-    pub fn into_zip(self) -> PptxResult<Vec<u8>> {
+    pub fn into_zip(self) -> OoxmlResult<Vec<u8>> {
         let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
         let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-        let mut write = |path: &str, data: &[u8]| -> PptxResult<()> {
+        let mut write = |path: &str, data: &[u8]| -> OoxmlResult<()> {
             zip.start_file(path, options)?;
             zip.write_all(data)?;
             Ok(())

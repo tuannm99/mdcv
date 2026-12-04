@@ -9,8 +9,8 @@ use mdcv_layout::{Alignment, Region};
 use mdcv_theme::Theme;
 
 use crate::model::{Paragraph, Picture, Run, Segment, SlideContent, Table};
-use crate::ooxml::units::EMU_PER_INCH;
 use crate::selection::Template;
+use mdcv_ooxml::units::EMU_PER_INCH;
 
 const POINTS_PER_INCH: f32 = 72.0;
 /// Average advance width as a fraction of the font size.

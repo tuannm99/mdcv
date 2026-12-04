@@ -1,7 +1,7 @@
 //! Document properties. No timestamps or user names are written, which keeps output
 //! deterministic and free of data from the machine that built it.
 
-use crate::ooxml::xml::Element;
+use crate::xml::Element;
 
 pub fn core(title: Option<&str>) -> Element {
     let root = Element::new("cp:coreProperties")

@@ -9,9 +9,7 @@
 mod content;
 mod diagnostics;
 mod error;
-mod media;
 mod model;
-mod ooxml;
 mod parts;
 mod placement;
 mod renderer;
@@ -21,6 +19,6 @@ mod tests;
 
 pub use diagnostics::{Diagnostic, LayoutProblem};
 pub use error::{PptxError, PptxResult};
-pub use media::Mermaid;
+pub use mdcv_ooxml::media::Mermaid;
 pub use renderer::{render, RenderedPptx};
 pub use selection::{RenderOptions, FALLBACK_LAYOUT};

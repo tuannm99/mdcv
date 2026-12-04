@@ -7,12 +7,13 @@ use mdcv_theme::Theme;
 use crate::content::{ContentBuilder, Sources};
 use crate::diagnostics::Diagnostic;
 use crate::error::{PptxError, PptxResult};
-use crate::media::MediaStore;
-use crate::ooxml::package::{Package, Relationships};
-use crate::ooxml::units::slide_side_emu;
 use crate::parts;
 use crate::placement::place;
 use crate::selection::{RenderOptions, Templates};
+use mdcv_ooxml::media::MediaStore;
+use mdcv_ooxml::package::{Package, Relationships};
+use mdcv_ooxml::units::slide_side_emu;
+use mdcv_ooxml::{doc_props, theme as drawing_theme};
 
 #[derive(Debug, Clone)]
 pub struct RenderedPptx {
@@ -116,7 +117,7 @@ pub fn render(
     package.add_xml(
         "ppt/theme/theme1.xml",
         content_type!("theme"),
-        &parts::theme::theme(theme),
+        &drawing_theme::theme(theme),
         Relationships::default(),
     )?;
 
@@ -181,13 +182,13 @@ pub fn render(
     package.add_xml(
         "docProps/core.xml",
         "application/vnd.openxmlformats-package.core-properties+xml",
-        &parts::doc_props::core(document.metadata.title.as_deref()),
+        &doc_props::core(document.metadata.title.as_deref()),
         Relationships::default(),
     )?;
     package.add_xml(
         "docProps/app.xml",
         content_type!("extended-properties"),
-        &parts::doc_props::app(),
+        &doc_props::app(),
         Relationships::default(),
     )?;
 

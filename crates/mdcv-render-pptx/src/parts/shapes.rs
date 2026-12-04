@@ -5,8 +5,8 @@ use mdcv_layout::{Alignment, Region};
 use mdcv_theme::Theme;
 
 use crate::model::{Bullet, Font, Paragraph, Run, RunStyle, Title};
-use crate::ooxml::xml::Element;
 use crate::placement::{BodyShape, Frame, CODE_INSET};
+use mdcv_ooxml::xml::Element;
 
 const EMU_PER_POINT: f32 = 12_700.0;
 /// `ST_TextBulletStartAtNum`.

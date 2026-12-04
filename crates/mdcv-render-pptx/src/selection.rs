@@ -11,7 +11,7 @@ use mdcv_layout::{assign, flatten, Layout, LayoutSet, Mismatch, Region, TITLE_RE
 
 use crate::diagnostics::{Diagnostic, LayoutProblem};
 use crate::error::{PptxError, PptxResult};
-use crate::media::Mermaid;
+use mdcv_ooxml::media::Mermaid;
 
 /// Used when no layout is requested, and when the requested one cannot be used.
 pub const FALLBACK_LAYOUT: &str = "title-content";

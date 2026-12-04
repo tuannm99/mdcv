@@ -1,10 +1,9 @@
-//! `ppt/theme/theme1.xml`: maps an mdcv theme onto a DrawingML theme, so colors and
-//! fonts show up in PowerPoint's own pickers and can be changed there.
+//! The `theme1.xml` part: maps an mdcv theme onto a DrawingML theme, so colors and
+//! fonts show up in Office's own pickers and can be changed there.
 
 use mdcv_theme::Theme;
 
-use super::{srgb, NS_A};
-use crate::ooxml::xml::Element;
+use crate::xml::Element;
 
 pub fn theme(theme: &Theme) -> Element {
     Element::new("a:theme")
@@ -45,7 +44,7 @@ fn color_scheme(theme: &Theme) -> Element {
 }
 
 /// Only the primary family is referenced: DrawingML has no CSS-like fallback list.
-/// Fonts are not embedded, so PowerPoint substitutes any that are not installed.
+/// Fonts are not embedded, so Office substitutes any that are not installed.
 fn font_scheme(theme: &Theme) -> Element {
     let font = |name: &'static str, family: &str| {
         Element::new(name)
@@ -79,4 +78,19 @@ fn format_scheme() -> Element {
         .child(lines)
         .child(effects)
         .child(fills("a:bgFillStyleLst"))
+}
+
+pub const NS_A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+
+/// `<a:srgbClr>` from a theme color. `mdcv-theme` has already validated the value as
+/// `#RRGGBB` or `#RRGGBBAA`.
+pub fn srgb(hex: &str) -> Element {
+    let digits = hex.trim_start_matches('#');
+    let (rgb, alpha) = digits.split_at(digits.len().min(6));
+    let color = Element::new("a:srgbClr").attr("val", rgb.to_ascii_uppercase());
+    match u32::from_str_radix(alpha, 16) {
+        // OOXML expresses opacity in thousandths of a percent.
+        Ok(alpha) => color.child(Element::new("a:alpha").attr("val", alpha * 100_000 / 255)),
+        Err(_) => color,
+    }
 }
