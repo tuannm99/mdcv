@@ -5,11 +5,8 @@
 //! PPTX renderer uses, so asset resolution/dedup never happens twice) and produces a
 //! complete HTML page plus any files that need to be written alongside it.
 //!
-//! No `mdcv-layout` (Phase 5) or `mdcv-diagram` (Phase 6) dependency yet — neither
-//! crate exists at this point in the ROADMAP. Slides use a single implicit stacked
-//! layout (every block in source order, top to bottom) until named regions land in
-//! Phase 5, and Mermaid diagrams render via the client-side fallback described in
-//! [`mermaid`] until a real backend is wired in during Phase 6.
+//! Slides stack their blocks in source order; slides with `::: <region>` blocks are
+//! arranged after their `mdcv-layout` regions (see `src/regions.rs`).
 
 mod blocks;
 mod css;
@@ -22,6 +19,7 @@ mod inline;
 pub mod mermaid;
 mod nav;
 mod options;
+mod regions;
 mod renderer;
 #[cfg(test)]
 mod tests;

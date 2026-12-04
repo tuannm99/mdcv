@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use mdcv_assets::AssetRegistry;
 use mdcv_core::ir::{Block, BlockNode, Document};
 use mdcv_diagram::{DiagramCache, DiagramError, DiagramOptions, DiagramRenderer, MmdcBackend};
-use mdcv_layout::LayoutWarning;
+use mdcv_layout::{LayoutSet, LayoutWarning};
 use mdcv_render_html::mermaid::{DiagramPrerenderer, MermaidPrerenderer};
 use mdcv_render_html::{OutputMode, RenderContext};
 use mdcv_render_pptx::{Mermaid, PptxError, RenderOptions};
@@ -58,6 +58,16 @@ impl Job<'_> {
             .output
             .clone()
             .unwrap_or_else(|| self.args.input.with_extension(self.args.to.extension()))
+    }
+
+    fn layouts(&self) -> Result<LayoutSet, String> {
+        let (layouts, warnings) = themes::layouts(&self.theme_dirs, &self.theme_name, &self.theme)?;
+        for LayoutWarning::OverlappingRegions { layout, a, b } in warnings {
+            self.warn(format!(
+                "layout '{layout}': regions '{a}' and '{b}' overlap"
+            ));
+        }
+        Ok(layouts)
     }
 
     fn backend(&self) -> MmdcBackend {
@@ -139,6 +149,12 @@ fn html(job: &Job) -> Result<(), String> {
         }
     }
 
+    // Layouts only matter to HTML for slides that use regions.
+    let layouts = if has_regions(&job.document) {
+        Some(job.layouts()?)
+    } else {
+        None
+    };
     let context = RenderContext {
         markdown_dir: &job.markdown_dir,
         asset_dirs: &args.asset_dirs,
@@ -148,6 +164,7 @@ fn html(job: &Job) -> Result<(), String> {
             OutputMode::Standalone
         },
         mermaid_renderer: prerenderer.as_ref().map(|p| p as &dyn MermaidPrerenderer),
+        layouts: layouts.as_ref(),
     };
     let site = mdcv_render_html::render(
         &job.document,
@@ -156,6 +173,9 @@ fn html(job: &Job) -> Result<(), String> {
         &context,
     )
     .map_err(|e| e.to_string())?;
+    for warning in &site.warnings {
+        job.warn(warning);
+    }
 
     if args.assets {
         let directory = args.output.clone().unwrap_or_else(|| "dist".into());
@@ -175,12 +195,7 @@ fn html(job: &Job) -> Result<(), String> {
 
 fn pptx(job: &Job) -> Result<(), String> {
     let args = job.args;
-    let (layouts, warnings) = themes::layouts(&job.theme_dirs, &job.theme_name, &job.theme)?;
-    for LayoutWarning::OverlappingRegions { layout, a, b } in warnings {
-        job.warn(format!(
-            "layout '{layout}': regions '{a}' and '{b}' overlap"
-        ));
-    }
+    let layouts = job.layouts()?;
 
     let backend = job.backend();
     let options = RenderOptions {
@@ -215,11 +230,19 @@ fn pptx(job: &Job) -> Result<(), String> {
     Ok(())
 }
 
+fn has_regions(document: &Document) -> bool {
+    document
+        .slides
+        .iter()
+        .flat_map(|slide| &slide.blocks)
+        .any(|node| matches!(node.block, Block::Region { .. }))
+}
+
 fn has_mermaid(document: &Document) -> bool {
     fn within(blocks: &[BlockNode]) -> bool {
         blocks.iter().any(|node| match &node.block {
             Block::MermaidDiagram(_) => true,
-            Block::Blockquote(blocks) => within(blocks),
+            Block::Blockquote(blocks) | Block::Region { body: blocks, .. } => within(blocks),
             Block::List { items, .. } => items.iter().any(|item| within(item)),
             Block::Directive(directive) => within(&directive.body),
             _ => false,

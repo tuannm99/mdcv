@@ -228,3 +228,41 @@ fn bad_usage_exits_2_and_build_failures_exit_1() {
     );
     assert_eq!(read(&dir, "page.html"), "x\n");
 }
+
+#[test]
+fn regions_build_in_both_formats() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("deck.md"),
+        "# T\n\n::: layout two-columns\n::: left\na\n:::\n::: right\nb\n:::\n",
+    )
+    .unwrap();
+    for format in ["html", "pptx"] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_mdcv"))
+            .current_dir(dir.path())
+            .args(["build", "deck.md", "--to", format])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        assert!(!String::from_utf8_lossy(&output.stderr).contains("warning"));
+    }
+    let html = std::fs::read_to_string(dir.path().join("deck.html")).unwrap();
+    assert!(html.contains(r#"data-region="right""#));
+}
+
+#[test]
+fn directive_errors_name_the_file_and_line() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("deck.md"), "a\n\n::: left\n").unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_mdcv"))
+        .current_dir(dir.path())
+        .args(["build", "deck.md", "--to", "html"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("deck.md") && stderr.contains("line 3"),
+        "{stderr}"
+    );
+}

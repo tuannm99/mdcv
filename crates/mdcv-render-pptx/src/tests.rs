@@ -454,10 +454,15 @@ fn each_usable_layout_becomes_a_named_powerpoint_layout() {
             "architecture",
             "closing",
             "code-focus",
+            "comparison",
             "image-focus",
+            "image-text",
+            "quote",
             "section-divider",
+            "three-columns",
             "title",
             "title-content",
+            "two-columns",
         ]
     );
 }
@@ -506,7 +511,7 @@ fn title_only_layout_is_used_when_the_slide_has_only_a_heading() {
 fn unusable_layouts_fall_back_without_losing_content() {
     for (requested, problem) in [
         ("nope", LayoutProblem::NotFound),
-        ("two-columns", LayoutProblem::SeveralContentRegions),
+        ("two-columns", LayoutProblem::NoRoomForContent),
         ("section-divider", LayoutProblem::NoRoomForContent),
     ] {
         let rendered = build_with_layout("# T\n\nbody\n", requested);
@@ -515,7 +520,7 @@ fn unusable_layouts_fall_back_without_losing_content() {
             [Diagnostic::LayoutFallback {
                 slide: 1,
                 requested: requested.to_string(),
-                problem
+                problem: problem.clone()
             }]
         );
         let parts = unzip(&rendered.bytes);
@@ -994,4 +999,89 @@ fn mermaid_failure_is_an_error_naming_the_slide() {
     let error = build_mermaid(&stub, &cache, "a\n\n---\n\n```mermaid\nnope\n```\n").unwrap_err();
     assert!(matches!(error, PptxError::Diagram { slide: 2, .. }));
     assert!(error.to_string().contains("Parse error"));
+}
+
+#[test]
+fn regions_are_placed_side_by_side() {
+    let rendered =
+        build("# T\n\n::: layout two-columns\n::: right\nsecond\n:::\n::: left\nfirst\n:::\n");
+    assert!(
+        rendered.diagnostics.is_empty(),
+        "{:?}",
+        rendered.diagnostics
+    );
+    let parts = unzip(&rendered.bytes);
+    assert_eq!(layout_name(&parts), "two-columns");
+    let slide = &parts["ppt/slides/slide1.xml"];
+    // Shapes follow the layout's region order, not the source order.
+    assert_eq!(paragraph_texts(slide), ["T", "first", "second"]);
+    let offsets: Vec<i64> = elements(slide, "a:off")
+        .iter()
+        .map(|offset| offset["x"].parse().unwrap())
+        .filter(|&x| x > 0)
+        .collect();
+    assert_eq!(offsets.len(), 2);
+    assert!(offsets[1] > offsets[0] + 5 * 914_400);
+}
+
+#[test]
+fn region_directive_layout_overrides_the_deck_layout_but_not_a_slide_option() {
+    let document = mdcv_core::parse("::: layout closing\ntext\n").unwrap();
+    let mut options = RenderOptions {
+        layout: Some("architecture".to_string()),
+        ..RenderOptions::default()
+    };
+    let draw = |options: &RenderOptions| {
+        let rendered = render(&document, &default_theme(), &default_layouts(), options).unwrap();
+        layout_name(&unzip(&rendered.bytes))
+    };
+    assert_eq!(draw(&options), "closing");
+    options.slide_layouts.insert(1, "code-focus".to_string());
+    assert_eq!(draw(&options), "code-focus");
+}
+
+#[test]
+fn unknown_region_falls_back_and_keeps_all_content_in_source_order() {
+    let rendered =
+        build("# T\n\n::: layout two-columns\n::: left\na\n:::\n::: middle\nb\n:::\nc\n");
+    assert_eq!(
+        rendered.diagnostics,
+        [Diagnostic::LayoutFallback {
+            slide: 1,
+            requested: "two-columns".to_string(),
+            problem: LayoutProblem::UnknownRegion("middle".to_string()),
+        }]
+    );
+    let parts = unzip(&rendered.bytes);
+    assert_eq!(layout_name(&parts), "title-content");
+    assert_eq!(
+        paragraph_texts(&parts["ppt/slides/slide1.xml"]),
+        ["T", "a", "b", "c"]
+    );
+}
+
+#[test]
+fn every_layout_with_several_regions_can_be_filled() {
+    for (layout, regions) in [
+        ("three-columns", &["column-1", "column-2", "column-3"][..]),
+        ("image-text", &["picture", "text"]),
+        (
+            "comparison",
+            &["left-title", "left-content", "right-title", "right-content"],
+        ),
+        ("quote", &["quote", "attribution"]),
+    ] {
+        let mut markdown = format!("::: layout {layout}\n");
+        for region in regions {
+            markdown.push_str(&format!("::: {region}\n{region}\n:::\n"));
+        }
+        let rendered = build(&markdown);
+        assert!(
+            rendered.diagnostics.is_empty(),
+            "{layout}: {:?}",
+            rendered.diagnostics
+        );
+        let parts = unzip(&rendered.bytes);
+        assert_eq!(paragraph_texts(&parts["ppt/slides/slide1.xml"]), regions);
+    }
 }

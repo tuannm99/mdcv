@@ -2,14 +2,17 @@
 //! stream (ADR-0001) rather than any intermediate generic AST.
 
 mod blocks;
+mod directives;
 mod inline;
 
+use std::collections::BTreeMap;
 use std::iter::Peekable;
 
 use pulldown_cmark::{Event, MetadataBlockKind, Options, Parser as CmarkParser};
 
 use crate::error::{ParseError, ParseResult};
-use crate::ir::{Document, DocumentMetadata, Slide, SlideMetadata};
+use crate::ir::{Block, BlockNode, Document, DocumentMetadata, Slide, SlideMetadata};
+use directives::{Directive, Kind};
 
 pub(crate) type EventIter<'a> = Peekable<pulldown_cmark::OffsetIter<'a>>;
 
@@ -36,12 +39,13 @@ impl IdGen {
 
 /// Parse Markdown source into a renderer-independent [`Document`].
 pub fn parse(source: &str) -> ParseResult<Document> {
-    let cmark = CmarkParser::new_ext(source, cmark_options()).into_offset_iter();
+    let scanned = directives::scan(source)?;
+    let cmark = CmarkParser::new_ext(&scanned.source, cmark_options()).into_offset_iter();
     let mut events: EventIter = cmark.peekable();
     let mut ids = IdGen::default();
 
     let metadata = parse_frontmatter(&mut events)?;
-    let slides = parse_slides(&mut events, &mut ids)?;
+    let slides = parse_slides(&mut events, &mut ids, &scanned.directives)?;
 
     Ok(Document { metadata, slides })
 }
@@ -105,15 +109,35 @@ fn parse_frontmatter(events: &mut EventIter) -> ParseResult<DocumentMetadata> {
     })
 }
 
+struct OpenRegion {
+    name: String,
+    line: usize,
+    start: usize,
+    body: Vec<BlockNode>,
+}
+
+fn invalid(line: usize, reason: &str) -> ParseError {
+    ParseError::InvalidDirective {
+        line,
+        reason: reason.to_string(),
+    }
+}
+
 /// Splits the document into slides at top-level thematic breaks (GUIDE.md §6.4).
 ///
 /// A `Rule` event only reaches this loop when it is genuinely top-level: nested
 /// thematic breaks (e.g. inside a blockquote) are consumed by [`blocks::parse_block`]
 /// while handling that container's own `Start`/`End` pair and never surface here, so
 /// no extra depth-tracking is needed to tell the two cases apart.
-fn parse_slides(events: &mut EventIter, ids: &mut IdGen) -> ParseResult<Vec<Slide>> {
+fn parse_slides(
+    events: &mut EventIter,
+    ids: &mut IdGen,
+    directives: &BTreeMap<usize, Directive>,
+) -> ParseResult<Vec<Slide>> {
     let mut slides = Vec::new();
     let mut current = Vec::new();
+    let mut layout: Option<String> = None;
+    let mut region: Option<OpenRegion> = None;
     let mut slide_start = 0usize;
     let mut last_end = 0usize;
     let mut number = 1u32;
@@ -121,12 +145,60 @@ fn parse_slides(events: &mut EventIter, ids: &mut IdGen) -> ParseResult<Vec<Slid
     loop {
         match events.peek() {
             None => break,
+            Some((Event::Rule, span)) if directives.contains_key(&span.start) => {
+                let (_, span) = events.next().expect("peeked Rule");
+                let directive = &directives[&span.start];
+                last_end = span.end;
+                match &directive.kind {
+                    Kind::Layout(name) => {
+                        if region.is_some() {
+                            return Err(invalid(directive.line, "`layout` inside a region"));
+                        }
+                        if layout.replace(name.clone()).is_some() {
+                            return Err(invalid(directive.line, "second `layout` on this slide"));
+                        }
+                    }
+                    Kind::Open(name) => {
+                        if region.is_some() {
+                            return Err(invalid(directive.line, "regions cannot be nested"));
+                        }
+                        region = Some(OpenRegion {
+                            name: name.clone(),
+                            line: directive.line,
+                            start: span.start,
+                            body: Vec::new(),
+                        });
+                    }
+                    Kind::Close => {
+                        let open = region
+                            .take()
+                            .ok_or_else(|| invalid(directive.line, "no region to close"))?;
+                        current.push(BlockNode {
+                            id: ids.next(),
+                            span: open.start..span.end,
+                            block: Block::Region {
+                                name: open.name,
+                                body: open.body,
+                            },
+                        });
+                    }
+                }
+            }
             Some((Event::Rule, _)) => {
+                if let Some(open) = &region {
+                    return Err(invalid(
+                        open.line,
+                        "region is still open at a slide break (`---`)",
+                    ));
+                }
                 let (_, span) = events.next().expect("peeked Rule");
                 slides.push(Slide {
                     id: ids.next(),
                     span: slide_start..last_end.max(slide_start),
-                    metadata: SlideMetadata { number },
+                    metadata: SlideMetadata {
+                        number,
+                        layout: layout.take(),
+                    },
                     blocks: std::mem::take(&mut current),
                     speaker_notes: Vec::new(),
                 });
@@ -137,7 +209,10 @@ fn parse_slides(events: &mut EventIter, ids: &mut IdGen) -> ParseResult<Vec<Slid
             Some(_) => match blocks::parse_block(events, ids)? {
                 Some(block) => {
                     last_end = block.span.end;
-                    current.push(block);
+                    match &mut region {
+                        Some(open) => open.body.push(block),
+                        None => current.push(block),
+                    }
                 }
                 None => {
                     // Defensive: a leaf event neither Rule nor block-shaped (none
@@ -151,10 +226,13 @@ fn parse_slides(events: &mut EventIter, ids: &mut IdGen) -> ParseResult<Vec<Slid
         }
     }
 
+    if let Some(open) = region {
+        return Err(invalid(open.line, "region is never closed with `:::`"));
+    }
     slides.push(Slide {
         id: ids.next(),
         span: slide_start..last_end.max(slide_start),
-        metadata: SlideMetadata { number },
+        metadata: SlideMetadata { number, layout },
         blocks: current,
         speaker_notes: Vec::new(),
     });

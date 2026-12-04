@@ -134,13 +134,13 @@ pub fn render(
         .collect();
     for (index, slide) in document.slides.iter().enumerate() {
         let number = slide.metadata.number;
-        let selected = templates.select(layouts, options, slide, &mut diagnostics);
-        let template = &templates.all()[selected];
+        let selected = templates.select(options, slide, &mut diagnostics);
+        let template = &templates.all()[selected.template];
 
         let mut rels = Relationships::default();
         rels.add(
             rel_type!("slideLayout"),
-            format!("../slideLayouts/{}", layout_file(selected)),
+            format!("../slideLayouts/{}", layout_file(selected.template)),
         );
         let content = ContentBuilder::new(
             theme,
@@ -150,7 +150,7 @@ pub fn render(
             &sources,
             &mut media,
         )
-        .build(slide, template.title.is_some())?;
+        .build(slide, &selected)?;
         let placement = place(theme, template, &content);
         diagnostics.extend(
             placement

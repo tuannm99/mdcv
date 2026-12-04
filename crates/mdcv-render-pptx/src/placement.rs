@@ -70,8 +70,8 @@ pub struct BodyShape {
 }
 
 pub struct Placement {
-    /// One per body segment, in order.
-    pub body: Vec<BodyShape>,
+    /// For each content region, one shape per segment, in order.
+    pub bodies: Vec<Vec<BodyShape>>,
     pub overflows: Vec<Overflow>,
 }
 
@@ -84,71 +84,81 @@ pub fn place(theme: &Theme, template: &Template, content: &SlideContent) -> Plac
         overflows.extend(overflow(region, height));
     }
 
-    let mut body = Vec::new();
-    if let Some(region) = template.body {
-        let area = Frame::of(region);
-        // A caption belongs to its picture, so no gap separates them.
-        let gaps: Vec<f32> = content
-            .body
-            .iter()
-            .enumerate()
-            .map(|(index, segment)| {
-                if index == 0 || matches!(segment, Segment::Caption(_)) {
-                    0.0
-                } else {
-                    theme.spacing.paragraph
-                }
-            })
-            .collect();
-        let mut sizes: Vec<(f32, f32)> = content
-            .body
-            .iter()
-            .map(|segment| match segment {
-                Segment::Picture(_) => (area.width, 0.0),
-                other => (area.width, estimate(other, area.width)),
-            })
-            .collect();
-        let used: f32 = sizes.iter().map(|s| s.1).sum::<f32>() + gaps.iter().sum::<f32>();
-        size_pictures(&content.body, area, area.height - used, &mut sizes);
-        let total = sizes.iter().map(|s| s.1).sum::<f32>() + gaps.iter().sum::<f32>();
-        overflows.extend(overflow(region, total));
+    let bodies = template
+        .bodies
+        .iter()
+        .zip(&content.bodies)
+        .map(|(region, segments)| place_region(theme, region, segments, &mut overflows))
+        .collect();
 
-        if let [Segment::Text(_)] = content.body.as_slice() {
-            // One text box fills the region, so alignment is exact.
-            body.push(BodyShape {
-                frame: area,
-                anchor: region.align.vertical,
-            });
-        } else {
-            let mut y = area.y + align_offset(region.align.vertical, area.height - total);
-            for (index, segment) in content.body.iter().enumerate() {
-                let (width, mut height) = sizes[index];
-                y += gaps[index];
-                // A top-aligned final text box takes the rest of the region, which
-                // leaves room to type.
-                if index + 1 == content.body.len()
-                    && region.align.vertical == Alignment::Start
-                    && matches!(segment, Segment::Text(_))
-                {
-                    height = height.max(area.y + area.height - y);
-                }
-                // Only pictures are narrower than the region.
-                let x = area.x + align_offset(region.align.horizontal, area.width - width);
-                body.push(BodyShape {
-                    frame: Frame {
-                        x,
-                        y,
-                        width,
-                        height,
-                    },
-                    anchor: Alignment::Start,
-                });
-                y += height;
+    Placement { bodies, overflows }
+}
+
+fn place_region(
+    theme: &Theme,
+    region: &Region,
+    segments: &[Segment],
+    overflows: &mut Vec<Overflow>,
+) -> Vec<BodyShape> {
+    let area = Frame::of(region);
+    // A caption belongs to its picture, so no gap separates them.
+    let gaps: Vec<f32> = segments
+        .iter()
+        .enumerate()
+        .map(|(index, segment)| {
+            if index == 0 || matches!(segment, Segment::Caption(_)) {
+                0.0
+            } else {
+                theme.spacing.paragraph
             }
-        }
-    }
+        })
+        .collect();
+    let mut sizes: Vec<(f32, f32)> = segments
+        .iter()
+        .map(|segment| match segment {
+            Segment::Picture(_) => (area.width, 0.0),
+            other => (area.width, estimate(other, area.width)),
+        })
+        .collect();
+    let used: f32 = sizes.iter().map(|s| s.1).sum::<f32>() + gaps.iter().sum::<f32>();
+    size_pictures(segments, area, area.height - used, &mut sizes);
+    let total = sizes.iter().map(|s| s.1).sum::<f32>() + gaps.iter().sum::<f32>();
+    overflows.extend(overflow(region, total));
 
-    Placement { body, overflows }
+    if let [Segment::Text(_)] = segments {
+        // One text box fills the region, so alignment is exact.
+        return vec![BodyShape {
+            frame: area,
+            anchor: region.align.vertical,
+        }];
+    }
+    let mut shapes = Vec::with_capacity(segments.len());
+    let mut y = area.y + align_offset(region.align.vertical, area.height - total);
+    for (index, segment) in segments.iter().enumerate() {
+        let (width, mut height) = sizes[index];
+        y += gaps[index];
+        // A top-aligned final text box takes the rest of the region, which leaves
+        // room to type.
+        if index + 1 == segments.len()
+            && region.align.vertical == Alignment::Start
+            && matches!(segment, Segment::Text(_))
+        {
+            height = height.max(area.y + area.height - y);
+        }
+        // Only pictures are narrower than the region.
+        let x = area.x + align_offset(region.align.horizontal, area.width - width);
+        shapes.push(BodyShape {
+            frame: Frame {
+                x,
+                y,
+                width,
+                height,
+            },
+            anchor: Alignment::Start,
+        });
+        y += height;
+    }
+    shapes
 }
 
 /// Where content starts within `free` points of spare room.

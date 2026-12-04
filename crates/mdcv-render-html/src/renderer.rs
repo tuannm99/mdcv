@@ -16,6 +16,7 @@ pub(crate) struct Renderer<'a> {
     pub(crate) highlighter: &'a Highlighter,
     pub(crate) files: Vec<OutputFile>,
     pub(crate) mermaid_fallback_used: bool,
+    pub(crate) warnings: Vec<String>,
     /// Assets already written to `files` in this pass — `OutputMode::AssetBased`
     /// must emit each registered asset's bytes exactly once even if the same image
     /// is referenced from multiple slides (the registry already dedups by content;
@@ -35,6 +36,7 @@ impl<'a> Renderer<'a> {
             highlighter,
             files: Vec::new(),
             mermaid_fallback_used: false,
+            warnings: Vec::new(),
             emitted_asset_files: HashSet::new(),
         }
     }

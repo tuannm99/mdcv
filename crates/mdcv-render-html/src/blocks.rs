@@ -41,6 +41,11 @@ impl Renderer<'_> {
             }
             Block::MermaidDiagram(diagram) => self.render_mermaid(diagram)?,
             Block::ThematicBreak => "<hr>".to_string(),
+            Block::Region { name, body } => format!(
+                r#"<div class="mdcv-region" data-region="{}">{}</div>"#,
+                escape(name),
+                self.render_blocks(body)?
+            ),
             Block::Directive(directive) => format!(
                 r#"<div class="mdcv-unrecognized-directive"><p><strong>Unrecognized directive:</strong> {}</p><pre>{}</pre></div>"#,
                 escape(&directive.name),

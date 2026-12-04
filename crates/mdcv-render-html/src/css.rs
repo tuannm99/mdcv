@@ -163,6 +163,21 @@ a {{ color: var(--mdcv-color-accent); }}
   overflow: auto;
 }}
 
+.mdcv-row {{
+  display: flex;
+  gap: 2rem;
+  margin-bottom: var(--mdcv-spacing-paragraph);
+}}
+.mdcv-region {{
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}}
+@media (max-width: 720px) {{
+  .mdcv-row {{ flex-direction: column; }}
+  .mdcv-row > .mdcv-region {{ flex: none !important; }}
+}}
+
 .mdcv-slide-number {{
   color: var(--mdcv-color-muted);
   font-size: 0.8em;

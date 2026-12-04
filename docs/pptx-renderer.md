@@ -180,6 +180,9 @@ Không thêm dependency.
 
 ## Bước 7.3 — layout và cảnh báo tràn
 
+> **Cập nhật (ADR-0007):** giới hạn "tối đa một region nội dung" mô tả bên dưới không
+> còn nữa. Cách chọn layout và gán nội dung vào vùng hiện tại: [regions.md](regions.md).
+
 Thay thế phần đặt shape tạm của 7.2. Các mô tả về layout "Blank"/"Title Only" và
 title được kéo cao khi dài ở các mục trên **không còn đúng**.
 
@@ -362,8 +365,7 @@ mdcv không tự tải runtime (ADR-0004). Cần Node.js và
   hàng cao hơn ước lượng.
 - Chưa giới hạn kích thước file ảnh đầu vào.
 - Ảnh, bảng nằm trong list hoặc quote không giữ mức thụt lề.
-- Layout có từ 2 region nội dung chưa dùng được. Cần cú pháp gán nội dung vào region
-  (và chọn layout trong Markdown); việc này đụng parser nên làm riêng.
+- Vùng nội dung là text box, không phải placeholder của PowerPoint.
 - Chiều cao chỉ **ước lượng** theo số ký tự (không có font metrics; ký tự rộng như CJK
   bị ước lượng thiếu). Cảnh báo tràn có thể báo thiếu hoặc báo thừa; region có nhiều
   shape vẫn có thể chồng nhau.

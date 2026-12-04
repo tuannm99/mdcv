@@ -30,7 +30,7 @@ của Phase 9 giữ nguyên vị trí.
 | Việc kéo lên | Trạng thái |
 |---|---|
 | CLI cơ bản ([docs/cli.md](docs/cli.md)) | Code + test xong |
-| Cú pháp region/layout trong Markdown (cần ADR) | Chưa làm |
+| Cú pháp region/layout trong Markdown ([docs/regions.md](docs/regions.md)) | Code + test xong |
 
 Sửa lỗi kèm theo (2026-12-04): HTML renderer làm inline code không đọc được với theme
 `default` (chữ trùng màu nền), và nền trắng của bộ tô màu cú pháp đè lên nền code của
