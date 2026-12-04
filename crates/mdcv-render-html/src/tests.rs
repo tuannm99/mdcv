@@ -597,3 +597,11 @@ fn links_that_could_run_script_are_not_exported() {
         .unwrap();
     assert_eq!(body.matches("<a href=").count(), 2, "{body}");
 }
+
+#[test]
+fn inlined_diagrams_get_ids_of_their_own() {
+    let svg = r##"<svg id="my-svg" aria-labelledby="t-my-svg"><style>#my-svg a{}</style><marker id="my-svg_end"/><path marker-end="url(#my-svg_end)"/><title id="t-my-svg">x</title><text>my-svg</text></svg>"##;
+    let out = crate::mermaid::with_unique_id(svg, 2);
+    assert_eq!(out.matches("mdcv-mermaid-2").count(), 6, "{out}");
+    assert!(out.contains("<text>my-svg</text>"));
+}

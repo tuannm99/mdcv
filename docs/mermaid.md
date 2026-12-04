@@ -24,18 +24,24 @@ Phiên bản render trên CDN có thể khác `mmdc` trên máy.
 
 ## Cấu hình qua theme
 
+Mặc định sơ đồ lấy **màu và font của theme**: theme `base` của Mermaid, với
+`themeVariables` sinh từ `colors` và `fonts.body`. Đặt `theme` khác để dùng bộ màu có
+sẵn của Mermaid.
+
 ```yaml
 elements:
   mermaid:
     theme: neutral          # default, neutral, dark, forest, base
+    variables:              # ghi đè từng themeVariable
+      lineColor: "#FF0000"
     background: transparent
     scale: 3
     width: 1600
     height: 1200
 ```
 
-Theme tối tự dùng `dark` nếu không chỉ định. Cấu hình này áp cho lần chạy `mmdc`;
-phần render trên CDN chỉ theo sáng/tối.
+`theme` và `variables` áp cho cả `mmdc` lẫn phần render trên CDN; `background`,
+`scale`, `width`, `height` chỉ áp cho `mmdc`.
 
 ## Cache
 
@@ -46,6 +52,6 @@ Khoá gồm mã nguồn, cấu hình, phiên bản `mmdc` và định dạng. N�
 ## Lỗi và giới hạn
 
 - Sơ đồ sai cú pháp: build lỗi, kèm thông báo của Mermaid. Timeout 30 giây.
-- Màu sơ đồ không lấy đúng bảng màu theme; chưa nhận file cấu hình Mermaid tuỳ ý
-  (`themeVariables`).
+- Chỉ `themeVariables`; chưa nhận file cấu hình Mermaid tuỳ ý. Một số loại sơ đồ tự
+  suy ra màu phụ từ các biến trên.
 - Chưa đặt được tiêu đề hay kích thước riêng cho từng sơ đồ.

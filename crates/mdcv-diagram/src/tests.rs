@@ -226,3 +226,16 @@ fn real_mmdc_renders_a_flowchart_to_svg() {
     assert_eq!(rendered.format, OutputFormat::Svg);
     assert!(String::from_utf8_lossy(&rendered.bytes).contains("<svg"));
 }
+
+#[test]
+fn theme_variables_are_encoded_as_safe_json() {
+    let variables = [
+        ("darkMode".to_string(), "true".to_string()),
+        ("a".to_string(), "\"</script>\\".to_string()),
+    ]
+    .into();
+    let json = crate::variables_json(&variables);
+    assert!(!json.contains('<'), "{json}");
+    assert!(json.contains("u003c/script>"), "{json}");
+    assert!(json.ends_with(r#""darkMode":true}"#), "{json}");
+}

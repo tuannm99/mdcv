@@ -2,6 +2,7 @@ mod contrast;
 pub mod error;
 mod inheritance;
 mod loader;
+mod mermaid;
 mod resolved;
 mod resolver;
 pub mod schema;

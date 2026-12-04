@@ -16,9 +16,10 @@ pub fn options(theme: &Theme) -> Result<DiagramOptions, String> {
             theme.name
         ));
     }
-    // Dark themes need Mermaid's dark colors to be readable.
-    if options.theme.is_none() && theme.colors.background_is_dark() {
-        options.theme = Some(MermaidTheme::Dark);
+    let (name, variables) = theme.mermaid_look();
+    if options.theme.is_none() && name == "base" {
+        options.theme = Some(MermaidTheme::Base);
     }
+    options.variables = variables;
     Ok(options)
 }
