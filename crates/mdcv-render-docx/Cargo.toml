@@ -7,6 +7,7 @@ repository.workspace = true
 description = "Editable Word (OOXML) renderer for mdcv"
 
 [dependencies]
+mdcv-highlight = { path = "../mdcv-highlight" }
 mdcv-core = { path = "../mdcv-core" }
 mdcv-ooxml = { path = "../mdcv-ooxml" }
 mdcv-theme = { path = "../mdcv-theme" }

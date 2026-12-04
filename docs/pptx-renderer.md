@@ -363,7 +363,8 @@ mdcv không tự tải runtime (ADR-0004). Cần Node.js và
   bị ước lượng thiếu). Cảnh báo tràn có thể báo thiếu hoặc báo thừa; region có nhiều
   shape vẫn có thể chồng nhau.
 - Không kiểm tra tràn theo chiều ngang (dòng được giả định tự xuống hàng).
-- Code không có syntax highlighting.
+- Code được tô màu theo ngôn ngữ của khối (`syntect`), màu được chỉnh để đủ tương phản
+  với nền code. Code lồng trong list hay quote không có nền nên không tô.
 - `elements.bullet.color` trong theme chưa được dùng.
 - Ảnh: xem [asset-pipeline.md](asset-pipeline.md). Ảnh, ghi chú, số slide:
   [regions.md](regions.md).

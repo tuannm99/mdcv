@@ -57,7 +57,7 @@ mdcv build target/docx-check/deck.md --to docx
 - Chưa có mục lục, header, footer, số trang.
 - Chưa cấu hình được khổ giấy, lề, cỡ chữ.
 - Bảng: các cột rộng bằng nhau; chưa gộp ô.
-- Code không có syntax highlighting.
+- Code được tô màu theo ngôn ngữ của khối; màu được chỉnh để đủ tương phản với nền.
 - Link nội bộ và đường dẫn tương đối chỉ giữ chữ (có cảnh báo).
 - PNG dự phòng của SVG dùng font trên máy build.
 - Chiều ngược lại (DOCX → Markdown) không thuộc phạm vi.

@@ -12,6 +12,7 @@ trạng:
 | `mdcv-theme` | schema, kế thừa, validate theme | |
 | `mdcv-layout` | layout, gán nội dung vào vùng | core |
 | `mdcv-diagram` | chạy `mmdc`, cache | |
+| `mdcv-highlight` | tô màu cú pháp, dùng chung cho mọi renderer | theme |
 | `mdcv-ooxml` | package, XML, media, theme DrawingML dùng chung cho Office | assets, diagram, theme |
 | `mdcv-render-html` | HTML | core, theme, layout, assets, diagram |
 | `mdcv-render-pptx` | PPTX | core, theme, layout, ooxml |

@@ -8,6 +8,7 @@ use mdcv_core::ir::{
     Block, BlockNode, ColumnAlignment, Figure, Footnote, HorizontalAlign, ImageRef, Inline, Slide,
     TableBlock,
 };
+use mdcv_highlight::Highlighter;
 use mdcv_layout::Alignment;
 use mdcv_theme::{CodeForeground, Theme, TypeStyle};
 
@@ -204,7 +205,7 @@ impl<'a> ContentBuilder<'a> {
                     self.block(node, inner)?;
                 }
             }
-            Block::CodeBlock { source, .. } => self.code_block(source, context),
+            Block::CodeBlock { lang, source } => self.code_block(lang.as_deref(), source, context),
             Block::Table(table) => {
                 let table = self.table(table);
                 self.segments.push(Segment::Table(table));
@@ -302,6 +303,7 @@ impl<'a> ContentBuilder<'a> {
                 (0..columns)
                     .map(|column| {
                         let run = RunStyle {
+                            syntax: None,
                             size,
                             bold: row == 0,
                             italic: false,
@@ -396,6 +398,7 @@ impl<'a> ContentBuilder<'a> {
             let body = &self.theme.typography.body;
             let size = body.size * CAPTION_SCALE;
             let style = RunStyle {
+                syntax: None,
                 size,
                 bold: false,
                 italic: false,
@@ -463,6 +466,7 @@ impl<'a> ContentBuilder<'a> {
             _ => &typography.h3,
         };
         let run = RunStyle {
+            syntax: None,
             size: style.size,
             bold: is_bold(&style.weight),
             italic: context.quoted,
@@ -480,6 +484,7 @@ impl<'a> ContentBuilder<'a> {
     fn body_paragraph(&mut self, inline: &[Inline], context: Context) -> Paragraph {
         let style = &self.theme.typography.body;
         let run = RunStyle {
+            syntax: None,
             size: style.size,
             bold: is_bold(&style.weight),
             italic: context.quoted,
@@ -578,9 +583,10 @@ impl<'a> ContentBuilder<'a> {
         Some(id.clone())
     }
 
-    fn code_block(&mut self, source: &str, context: Context) {
+    fn code_block(&mut self, language: Option<&str>, source: &str, context: Context) {
         let size = self.theme.typography.body.size * CODE_SCALE;
         let style = RunStyle {
+            syntax: None,
             size,
             bold: is_bold(&self.theme.fonts.code.weight),
             italic: false,
@@ -594,13 +600,22 @@ impl<'a> ContentBuilder<'a> {
             },
             link: None,
         };
-        let lines: Vec<Paragraph> = source
-            .strip_suffix('\n')
-            .unwrap_or(source)
-            .split('\n')
-            .map(|line| {
+        // Nested code has no background, so its colors would not be readable.
+        let highlighter = Highlighter::new(&self.theme.colors);
+        let lines: Vec<Paragraph> = highlighter
+            .lines(language.filter(|_| !context.nested), source)
+            .into_iter()
+            .map(|tokens| {
                 let mut runs = Vec::new();
-                push_text(&mut runs, line.trim_end_matches('\r'), &style);
+                for token in tokens {
+                    let style = RunStyle {
+                        syntax: token.color,
+                        bold: style.bold || token.bold,
+                        italic: token.italic,
+                        ..style.clone()
+                    };
+                    push_text(&mut runs, &token.text, &style);
+                }
                 Paragraph {
                     runs,
                     level: context.list_depth.saturating_sub(1).min(MAX_LEVEL),
