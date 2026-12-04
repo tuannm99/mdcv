@@ -6,7 +6,7 @@
 //! 4 has no `mdcv-layout` crate yet, so slides use a single implicit stacked layout
 //! here rather than named regions).
 
-use mdcv_theme::{FontSpec, Theme};
+use mdcv_theme::{CodeForeground, FontSpec, Theme};
 
 use crate::units::{in_to_px, pt_to_px};
 
@@ -59,6 +59,14 @@ fn css_font_weight(weight: &str) -> String {
     }
 }
 
+/// Lets the theme's code background and a readable text color show through.
+pub const CODE_BLOCK_OVERRIDE: &str = "
+pre.mdcv-code-block code.code {
+  background: transparent;
+  color: var(--mdcv-color-code-text);
+}
+";
+
 /// Renders the full stylesheet: a `:root` block of CSS custom properties generated
 /// from `theme`, followed by base element rules built on top of those variables.
 pub fn generate(theme: &Theme) -> String {
@@ -79,6 +87,7 @@ pub fn generate(theme: &Theme) -> String {
   --mdcv-color-accent: {accent};
   --mdcv-color-border: {border};
   --mdcv-color-code-background: {code_background};
+  --mdcv-color-code-text: {code_text};
 
   --mdcv-font-heading: {font_heading};
   --mdcv-font-body: {font_body};
@@ -194,6 +203,7 @@ code {{
 }}
 :not(pre) > code {{
   background: var(--mdcv-color-code-background);
+  color: var(--mdcv-color-code-text);
   border-radius: 3px;
   padding: 0.1em 0.3em;
 }}
@@ -272,6 +282,10 @@ body.mdcv-present .mdcv-slide.mdcv-current {{
         accent = colors.accent,
         border = colors.border,
         code_background = colors.code_background,
+        code_text = match colors.code_foreground() {
+            CodeForeground::Text => &colors.text,
+            CodeForeground::Background => &colors.background,
+        },
         font_heading = font_stack(&fonts.heading),
         font_body = font_stack(&fonts.body),
         font_code = font_stack(&fonts.code),

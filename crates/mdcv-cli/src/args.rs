@@ -1,0 +1,91 @@
+use std::path::PathBuf;
+
+use clap::{Args, Parser, Subcommand, ValueEnum};
+
+#[derive(Debug, Parser)]
+#[command(name = "mdcv", version, about = "Markdown to HTML and PowerPoint")]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Render a Markdown file.
+    Build(BuildArgs),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Format {
+    Html,
+    Pptx,
+}
+
+impl Format {
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Html => "html",
+            Self::Pptx => "pptx",
+        }
+    }
+}
+
+#[derive(Debug, Args)]
+pub struct BuildArgs {
+    /// Markdown file to render.
+    pub input: PathBuf,
+
+    /// Output format.
+    #[arg(long, value_enum)]
+    pub to: Format,
+
+    /// Output file, or output directory with --assets. Defaults to the input path
+    /// with the new extension, or `dist` with --assets.
+    #[arg(short, long)]
+    pub output: Option<PathBuf>,
+
+    /// Theme name or directory. Overrides the `theme` frontmatter key.
+    #[arg(long)]
+    pub theme: Option<String>,
+
+    /// Additional directory to search for themes (repeatable).
+    #[arg(long = "theme-dir", value_name = "DIR")]
+    pub theme_dirs: Vec<PathBuf>,
+
+    /// Additional directory to load images from (repeatable).
+    #[arg(long = "asset-dir", value_name = "DIR")]
+    pub asset_dirs: Vec<PathBuf>,
+
+    /// HTML only: write a directory with separate asset files.
+    #[arg(long)]
+    pub assets: bool,
+
+    /// PPTX only: layout for every slide.
+    #[arg(long)]
+    pub layout: Option<String>,
+
+    /// PPTX only: layout for one slide, as NUMBER=NAME (repeatable).
+    #[arg(long = "slide-layout", value_name = "N=NAME", value_parser = parse_slide_layout)]
+    pub slide_layouts: Vec<(u32, String)>,
+
+    /// Mermaid CLI executable. Defaults to `mmdc` on PATH.
+    #[arg(long, value_name = "PATH", conflicts_with = "no_mermaid")]
+    pub mmdc: Option<String>,
+
+    /// Do not run Mermaid CLI. HTML renders diagrams in the browser; PPTX omits them.
+    #[arg(long)]
+    pub no_mermaid: bool,
+
+    /// Print errors only.
+    #[arg(short, long)]
+    pub quiet: bool,
+}
+
+fn parse_slide_layout(value: &str) -> Result<(u32, String), String> {
+    value
+        .split_once('=')
+        .and_then(|(number, name)| Some((number.parse().ok()?, name)))
+        .filter(|(number, name)| *number > 0 && !name.is_empty())
+        .map(|(number, name)| (number, name.to_string()))
+        .ok_or_else(|| "expected NUMBER=NAME, for example 2=closing".to_string())
+}

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use mdcv_core::ir::{Block, BlockNode, ColumnAlignment, ImageRef, Inline, Slide, TableBlock};
-use mdcv_theme::{Theme, TypeStyle};
+use mdcv_theme::{CodeForeground, Theme, TypeStyle};
 
 use crate::diagnostics::{block_kind, Diagnostic};
 use crate::error::PptxResult;
@@ -546,34 +546,10 @@ pub fn is_bold(weight: &str) -> bool {
         || weight.parse::<u16>().is_ok_and(|weight| weight >= 600)
 }
 
-/// Whichever of the theme's text and background colors reads better on the code
-/// background. A theme may set `code_background` equal to `text`, as `default` does.
+/// The theme color slot for text on the code background.
 fn code_text_color(theme: &Theme) -> &'static str {
-    let background = luminance(&theme.colors.code_background);
-    let contrast = |hex: &str| {
-        let other = luminance(hex);
-        (background.max(other) + 0.05) / (background.min(other) + 0.05)
-    };
-    if contrast(&theme.colors.text) >= contrast(&theme.colors.background) {
-        "tx1"
-    } else {
-        "bg1"
+    match theme.colors.code_foreground() {
+        CodeForeground::Text => "tx1",
+        CodeForeground::Background => "bg1",
     }
-}
-
-/// WCAG relative luminance of a validated `#RRGGBB[AA]` color.
-fn luminance(hex: &str) -> f32 {
-    let channel = |at: usize| {
-        let value = hex
-            .get(at..at + 2)
-            .and_then(|digits| u8::from_str_radix(digits, 16).ok())
-            .unwrap_or(0);
-        let value = f32::from(value) / 255.0;
-        if value <= 0.040_45 {
-            value / 12.92
-        } else {
-            ((value + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
 }

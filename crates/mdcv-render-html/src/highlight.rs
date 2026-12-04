@@ -4,7 +4,8 @@ use syntect::html::{ClassStyle, ClassedHTMLGenerator};
 use syntect::parsing::SyntaxSet;
 use syntect::util::LinesWithEndings;
 
-const BUNDLED_THEME: &str = "InspiredGitHub";
+const LIGHT_THEME: &str = "InspiredGitHub";
+const DARK_THEME: &str = "base16-ocean.dark";
 
 pub struct Highlighter {
     syntax_set: SyntaxSet,
@@ -12,12 +13,13 @@ pub struct Highlighter {
 }
 
 impl Highlighter {
-    pub fn new() -> Self {
+    /// `dark` picks token colors meant for a dark code background.
+    pub fn new(dark: bool) -> Self {
         let syntax_set = SyntaxSet::load_defaults_newlines();
         let theme_set = syntect::highlighting::ThemeSet::load_defaults();
         let theme = theme_set
             .themes
-            .get(BUNDLED_THEME)
+            .get(if dark { DARK_THEME } else { LIGHT_THEME })
             .cloned()
             .unwrap_or_else(|| {
                 theme_set
@@ -60,11 +62,5 @@ impl Highlighter {
             let _ = generator.parse_html_for_line_which_includes_newline(line);
         }
         generator.finalize()
-    }
-}
-
-impl Default for Highlighter {
-    fn default() -> Self {
-        Self::new()
     }
 }

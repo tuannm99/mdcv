@@ -395,3 +395,37 @@ fn multi_slide_document_renders_one_section_per_slide() {
     assert!(site.html.contains(r#"data-index="1""#));
     assert!(site.html.contains(r#"class="mdcv-controls""#));
 }
+
+fn render_html(markdown: &str, theme: &Theme) -> String {
+    let context = RenderContext {
+        markdown_dir: std::path::Path::new("."),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: None,
+    };
+    let document = mdcv_core::parse(markdown).unwrap();
+    render(&document, theme, &mut AssetRegistry::new(), &context)
+        .unwrap()
+        .html
+}
+
+#[test]
+fn code_stays_readable_on_dark_and_light_code_backgrounds() {
+    let mut theme = default_theme();
+    // `default` sets the code background to the text color.
+    let dark = render_html("`a`\n", &theme);
+    assert!(dark.contains("--mdcv-color-code-text: #FFFFFF;"));
+
+    theme.colors.code_background = "#F0F0F0".to_string();
+    let light = render_html("`a`\n", &theme);
+    assert!(light.contains("--mdcv-color-code-text: #102A43;"));
+    assert_ne!(dark.split(".code {").nth(1), light.split(".code {").nth(1));
+}
+
+#[test]
+fn highlighter_background_is_overridden_after_its_own_rules() {
+    let html = render_html("```\na\n```\n", &default_theme());
+    let highlighter = html.find(".code {").unwrap();
+    let override_rule = html.find("pre.mdcv-code-block code.code {").unwrap();
+    assert!(override_rule > highlighter);
+}

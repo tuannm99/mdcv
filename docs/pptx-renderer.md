@@ -107,7 +107,7 @@ OOXML.
 Tạo file mẫu (chạy ở thư mục gốc repo):
 
 ```sh
-cargo run -p mdcv-render-pptx --example skeleton -- <input.md> target/skeleton.pptx [theme]
+mdcv build <input.md> --to pptx -o target/skeleton.pptx [--theme <theme>]
 ```
 
 Checklist khi mở trên Windows:
@@ -225,8 +225,7 @@ nếu không trả `PptxError::MissingFallbackLayout`.
    vượt region (dung sai 0,5 pt), cho cả title. Nội dung giữ nguyên, không cắt, không
    thu nhỏ chữ.
 8. **Theme không có `layouts.yaml`** (`corporate`): renderer không tự xử lý;
-   `examples/skeleton.rs` dùng layout của `default`. `mdcv-cli` (Phase 9) cần quyết
-   định quy tắc này.
+   `mdcv-cli` dùng layout của `default` (xem [cli.md](cli.md)).
 
 Dependency: thêm `mdcv-layout` (nội bộ), `serde_norway` cho test.
 
@@ -237,9 +236,9 @@ Dependency: thêm `mdcv-layout` (nội bộ), `serde_norway` cho test.
 - Người dùng đã mở thử deck mẫu bằng PowerPoint, cả 6 mục đều đạt. Lệnh tạo deck:
 
   ```sh
-  cargo run -p mdcv-render-pptx --example skeleton -- target/sample-7.3.md \
-    target/layout-default.pptx default \
-    1=section-divider 3=architecture 4=closing 5=two-columns
+  mdcv build target/sample-7.3.md --to pptx -o target/layout-default.pptx \
+    --slide-layout 1=section-divider --slide-layout 3=architecture \
+    --slide-layout 4=closing --slide-layout 5=two-columns
   ```
 
   Kỳ vọng 2 cảnh báo: slide 5 fallback từ `two-columns`, slide 6 tràn region
@@ -336,8 +335,8 @@ khỏi thư mục cho phép, sai định dạng), `PptxError::Diagram` (Mermaid 
 - **Chưa mở deck 7.4–7.6 bằng PowerPoint.** Tạo lại:
 
   ```sh
-  MDCV_MMDC=/duong/dan/mmdc cargo run -p mdcv-render-pptx --example skeleton -- \
-    target/sample-7.x.md target/media-default.pptx default 4=architecture 5=architecture
+  mdcv build target/sample-7.x.md --to pptx -o target/media-default.pptx \
+    --mmdc /duong/dan/mmdc --slide-layout 4=architecture --slide-layout 5=architecture
   ```
 
   - [ ] Mở không có hộp thoại repair.
@@ -373,7 +372,7 @@ mdcv không tự tải runtime (ADR-0004). Cần Node.js và
 - `elements.bullet.color` và `elements.page_number` trong theme chưa được dùng; chưa
   có số slide, header, footer.
 - Speaker notes chưa render (IR cũng chưa trích xuất notes).
-- `examples/skeleton.rs` là công cụ tạm, bỏ khi có `mdcv-cli` (Phase 9).
+- Công cụ tạm `examples/skeleton.rs` đã được thay bằng [`mdcv build`](cli.md).
 
 ## Ghi chú liên quan
 

@@ -1,0 +1,25 @@
+[package]
+name = "mdcv-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Command line interface for mdcv"
+
+[[bin]]
+name = "mdcv"
+path = "src/main.rs"
+
+[dependencies]
+mdcv-assets = { path = "../mdcv-assets" }
+mdcv-core = { path = "../mdcv-core" }
+mdcv-diagram = { path = "../mdcv-diagram" }
+mdcv-layout = { path = "../mdcv-layout" }
+mdcv-render-html = { path = "../mdcv-render-html" }
+mdcv-render-pptx = { path = "../mdcv-render-pptx" }
+mdcv-theme = { path = "../mdcv-theme" }
+clap.workspace = true
+serde_norway.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

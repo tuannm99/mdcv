@@ -23,7 +23,7 @@ pub fn render(
     registry: &mut AssetRegistry,
     ctx: &RenderContext,
 ) -> HtmlResult<RenderedSite> {
-    let highlighter = Highlighter::new();
+    let highlighter = Highlighter::new(theme.colors.code_background_is_dark());
     let mut renderer = Renderer::new(registry, ctx, &highlighter);
 
     let mut slides_html = String::new();
@@ -38,6 +38,8 @@ pub fn render(
     let mut stylesheet = css::generate(theme);
     stylesheet.push('\n');
     stylesheet.push_str(&highlighter.theme_css());
+    // After the highlighter's rules, which set their own background.
+    stylesheet.push_str(css::CODE_BLOCK_OVERRIDE);
 
     let (head_css, files) = match ctx.output_mode {
         OutputMode::Standalone => {

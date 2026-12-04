@@ -8,6 +8,7 @@ members = [
   "crates/mdcv-layout",
   "crates/mdcv-diagram",
   "crates/mdcv-render-pptx",
+  "crates/mdcv-cli",
 ]
 
 [workspace.package]
@@ -30,3 +31,4 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 quick-xml = "0.42"
 resvg = "0.49"
 image = { version = "0.25", default-features = false, features = ["png", "webp"] }
+clap = { version = "4", features = ["derive"] }
