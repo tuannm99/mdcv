@@ -117,7 +117,12 @@ pub fn run(args: &BuildArgs) -> Result<(), String> {
     let input = args.input.display();
     let source = std::fs::read_to_string(&args.input)
         .map_err(|e| format!("could not read '{input}': {e}"))?;
-    let document = mdcv_core::parse(&source).map_err(|e| format!("{input}: {e}"))?;
+    let mut document = mdcv_core::parse(&source).map_err(|e| format!("{input}: {e}"))?;
+    if args.no_notes {
+        for slide in &mut document.slides {
+            slide.speaker_notes.clear();
+        }
+    }
 
     let markdown_dir = match args.input.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent.to_path_buf(),
@@ -299,10 +304,11 @@ fn has_mermaid(document: &Document) -> bool {
             _ => false,
         })
     }
-    document
-        .slides
-        .iter()
-        .any(|slide| within(&slide.blocks) || slide.footnotes.iter().any(|f| within(&f.blocks)))
+    document.slides.iter().any(|slide| {
+        within(&slide.blocks)
+            || within(&slide.speaker_notes)
+            || slide.footnotes.iter().any(|f| within(&f.blocks))
+    })
 }
 
 /// A per-user directory: a shared temporary directory would let other users plant

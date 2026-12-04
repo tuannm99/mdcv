@@ -293,7 +293,18 @@ fn malformed_directives_report_their_line() {
         ("::: layout\n", 1, "layout <name>"),
         ("::: layout a\n::: layout b\n", 2, "second"),
         ("::: left\n::: layout a\n:::\n", 2, "inside a region"),
-        ("::: notes\n:::\n", 1, "reserved"),
+        ("::: notes\n::: image\nsrc: x\n:::\n:::\n", 2, "cannot hold"),
+        ("::: notes\n::: layout a\n:::\n", 2, "inside a region"),
+        ("a\n\n::: image\nsrc: x.png\n", 3, "never closed"),
+        ("::: image\nalt: x\n:::\n", 1, "needs `src`"),
+        ("::: image\nsrc: x\nwidth: 300%\n:::\n", 1, "percentage"),
+        ("::: image\nsrc: x\nfit: cover\n:::\n", 1, "needs `ratio`"),
+        (
+            "::: image\nsrc: x\nsize: 1\n:::\n",
+            1,
+            "unknown image setting",
+        ),
+        ("::: image\nsrc: x\n\n---\n", 1, "not closed"),
         ("::: two words\n", 1, "single region"),
     ] {
         let (at, reason) = directive_error(markdown);
@@ -352,4 +363,51 @@ fn nested_and_undefined_footnotes_lose_nothing() {
     let doc = parse("> q[^a]\n>\n> [^a]: inside\n\nz[^missing]\n").unwrap();
     assert_eq!(text_of(&doc.slides[0].footnotes[0].blocks), "inside");
     assert_eq!(text_of(&doc.slides[0].blocks[1..]), "z[^missing]");
+}
+
+#[test]
+fn image_blocks_become_figures_in_place() {
+    let source = "before\n::: image\nsrc: ./a.png\nwidth: 80%\nalign: right\nfit: cover\nratio: 16:9\ncaption: System\n:::\nafter\n\n::: left\n::: image\nsrc: b.png\n:::\n:::\n";
+    let doc = parse(source).unwrap();
+    assert_eq!(doc.slides.len(), 1);
+    let blocks = &doc.slides[0].blocks;
+    let Block::Figure(figure) = &blocks[1].block else {
+        panic!("expected a figure, got {:?}", blocks[1].block);
+    };
+    assert_eq!(figure.image.source, "./a.png");
+    assert_eq!(figure.image.title.as_deref(), Some("System"));
+    assert_eq!(figure.width, Some(80));
+    assert_eq!(figure.align, Some(crate::ir::HorizontalAlign::Right));
+    assert_eq!(figure.cover, Some((16, 9)));
+    assert!(source[blocks[1].span.clone()].ends_with(":::"));
+    assert_eq!(text_of(&blocks[2..3]), "after");
+    let Block::Region { body, .. } = &blocks[3].block else {
+        panic!("expected a region");
+    };
+    assert!(matches!(body[0].block, Block::Figure(_)));
+}
+
+#[test]
+fn notes_belong_to_their_slide_and_are_not_content() {
+    let doc = parse("a\n\n::: notes\nfirst\n:::\n\n::: notes\nsecond\n:::\n\n---\n\nb\n").unwrap();
+    assert_eq!(doc.slides[0].blocks.len(), 1);
+    assert_eq!(text_of(&doc.slides[0].speaker_notes), "firstsecond");
+    assert!(doc.slides[1].speaker_notes.is_empty());
+}
+
+#[test]
+fn page_settings_come_from_frontmatter() {
+    let doc = parse("---\nheader: H\nfooter: 2026\nslide_numbers: false\n---\n").unwrap();
+    assert_eq!(doc.metadata.header.as_deref(), Some("H"));
+    assert_eq!(doc.metadata.footer.as_deref(), Some("2026"));
+    assert_eq!(doc.metadata.slide_numbers, Some(false));
+    for bad in [
+        "---\nfooter: [a]\n---\n",
+        "---\nslide_numbers: maybe\n---\n",
+    ] {
+        assert!(matches!(
+            parse(bad),
+            Err(crate::ParseError::InvalidMetadata { .. })
+        ));
+    }
 }

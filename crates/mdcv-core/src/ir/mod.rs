@@ -26,6 +26,12 @@ pub type Span = Range<usize>;
 pub struct DocumentMetadata {
     pub title: Option<String>,
     pub theme: Option<String>,
+    /// Shown at the top of every page or slide.
+    pub header: Option<String>,
+    /// Shown at the bottom of every page or slide.
+    pub footer: Option<String>,
+    /// `slide_numbers`; overrides the theme.
+    pub slide_numbers: Option<bool>,
     pub raw: Option<serde_norway::Mapping>,
 }
 
@@ -67,9 +73,7 @@ pub struct Slide {
     pub blocks: Vec<BlockNode>,
     /// Footnotes first referenced on this slide, in number order.
     pub footnotes: Vec<Footnote>,
-    /// Speaker notes. Always empty until a notes directive grammar is defined;
-    /// kept as a field now because GUIDE.md §6.1/§6.4 require the IR to be able to
-    /// represent speaker notes at all, not because extraction is implemented.
+    /// The content of this slide's `::: notes` blocks.
     pub speaker_notes: Vec<BlockNode>,
 }
 
@@ -101,6 +105,8 @@ pub enum Block {
     },
     Blockquote(Vec<BlockNode>),
     Image(ImageRef),
+    /// A `::: image` block (ADR-0008).
+    Figure(Figure),
     MermaidDiagram(MermaidDiagram),
     ThematicBreak,
     /// Content a `::: <name>` ... `:::` block assigns to a layout region (ADR-0007).
@@ -147,11 +153,29 @@ pub struct Footnote {
 /// against the Markdown file's directory, validating it exists, and reading its
 /// dimensions are `mdcv-assets` responsibilities (Phase 3, GUIDE.md §10.2) — the
 /// parser must not touch the filesystem.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageRef {
     pub source: String,
     pub alt: String,
     pub title: Option<String>,
+}
+
+/// An image with presentation settings; its caption is `image.title`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Figure {
+    pub image: ImageRef,
+    /// Percent of the available width, 1–100. `None` keeps the natural size.
+    pub width: Option<u8>,
+    pub align: Option<HorizontalAlign>,
+    /// The `width:height` box the image is cropped to fill (`fit: cover`).
+    pub cover: Option<(u16, u16)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HorizontalAlign {
+    Left,
+    Center,
+    Right,
 }
 
 /// A Mermaid code fence, preserved verbatim (GUIDE.md §11.5).

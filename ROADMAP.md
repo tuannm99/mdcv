@@ -53,6 +53,10 @@ Bổ sung (2026-12-04):
   xem trước HTML. Thêm `extends` cho `layouts.yaml`; theme tối đảo slot màu trong PPTX,
   DOCX và dùng Mermaid tối. **Chưa kiểm tra bằng PowerPoint/Word.**
 
+- Directive ảnh, ghi chú thuyết trình, số slide, header, footer
+  ([ADR-0008](docs/adr/0008-image-notes-footer.md), chờ duyệt): code + test xong, **chưa
+  kiểm tra bằng PowerPoint/Word**.
+
 ## Checkpoint báo cáo (mỗi phase, theo GUIDE §20)
 
 - Đã triển khai gì, file nào bị đụng tới.

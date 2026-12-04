@@ -7,7 +7,7 @@ use mdcv_theme::Theme;
 use crate::content::{ContentBuilder, Sources};
 use crate::diagnostics::Diagnostic;
 use crate::error::{PptxError, PptxResult};
-use crate::parts;
+use crate::parts::{self, extras::PageSettings};
 use crate::placement::place;
 use crate::selection::{RenderOptions, Templates};
 use mdcv_ooxml::media::MediaStore;
@@ -71,6 +71,9 @@ pub fn render(
     let master_rel =
         presentation_rels.add(rel_type!("slideMaster"), "slideMasters/slideMaster1.xml");
     presentation_rels.add(rel_type!("theme"), "theme/theme1.xml");
+    let has_notes = document.slides.iter().any(|s| !s.speaker_notes.is_empty());
+    let notes_master_rel = has_notes
+        .then(|| presentation_rels.add(rel_type!("notesMaster"), "notesMasters/notesMaster1.xml"));
     let slide_rels: Vec<String> = (1..=document.slides.len())
         .map(|number| {
             presentation_rels.add(rel_type!("slide"), format!("slides/slide{number}.xml"))
@@ -80,9 +83,23 @@ pub fn render(
     package.add_xml(
         "ppt/presentation.xml",
         content_type!("presentationml.presentation.main"),
-        &parts::presentation::presentation(&master_rel, &slide_rels, width, height),
+        &parts::presentation::presentation(
+            &master_rel,
+            notes_master_rel.as_deref(),
+            &slide_rels,
+            width,
+            height,
+        ),
         presentation_rels,
     )?;
+
+    let page = PageSettings {
+        footer: document.metadata.footer.as_deref(),
+        numbered: document
+            .metadata
+            .slide_numbers
+            .unwrap_or(theme.page_number.enabled),
+    };
 
     let layout_file = |index: usize| format!("slideLayout{}.xml", index + 1);
 
@@ -99,7 +116,7 @@ pub fn render(
     package.add_xml(
         "ppt/slideMasters/slideMaster1.xml",
         content_type!("presentationml.slideMaster"),
-        &parts::slide::slide_master(theme, templates.fallback(), &layout_rels),
+        &parts::slide::slide_master(theme, templates.fallback(), &layout_rels, page),
         master_rels,
     )?;
 
@@ -109,7 +126,7 @@ pub fn render(
         package.add_xml(
             format!("ppt/slideLayouts/{}", layout_file(index)),
             content_type!("presentationml.slideLayout"),
-            &parts::slide::layout(template),
+            &parts::slide::layout(theme, template, page),
             rels,
         )?;
     }
@@ -120,6 +137,23 @@ pub fn render(
         &drawing_theme::theme(theme),
         Relationships::default(),
     )?;
+
+    if has_notes {
+        let mut rels = Relationships::default();
+        rels.add(rel_type!("theme"), "../theme/theme2.xml");
+        package.add_xml(
+            "ppt/notesMasters/notesMaster1.xml",
+            content_type!("presentationml.notesMaster"),
+            &parts::extras::notes_master(),
+            rels,
+        )?;
+        package.add_xml(
+            "ppt/theme/theme2.xml",
+            content_type!("theme"),
+            &drawing_theme::theme(theme),
+            Relationships::default(),
+        )?;
+    }
 
     let sources = Sources {
         markdown_dir: options.markdown_dir.as_deref(),
@@ -133,6 +167,9 @@ pub fn render(
         .filter(|&&number| document.slides.iter().all(|s| s.metadata.number != number))
         .map(|&slide| Diagnostic::UnknownSlide { slide })
         .collect();
+    if document.metadata.header.is_some() {
+        diagnostics.push(Diagnostic::HeaderNotSupported);
+    }
     for (index, slide) in document.slides.iter().enumerate() {
         let number = slide.metadata.number;
         let selected = templates.select(options, slide, &mut diagnostics);
@@ -152,6 +189,31 @@ pub fn render(
             &mut media,
         )
         .build(slide, &selected)?;
+        if !slide.speaker_notes.is_empty() {
+            let file = format!("notesSlide{}.xml", index + 1);
+            rels.add(rel_type!("notesSlide"), format!("../notesSlides/{file}"));
+            let mut notes_rels = Relationships::default();
+            notes_rels.add(rel_type!("notesMaster"), "../notesMasters/notesMaster1.xml");
+            notes_rels.add(
+                rel_type!("slide"),
+                format!("../slides/slide{}.xml", index + 1),
+            );
+            let paragraphs = ContentBuilder::new(
+                theme,
+                number,
+                &mut notes_rels,
+                &mut diagnostics,
+                &sources,
+                &mut media,
+            )
+            .build_notes(&slide.speaker_notes)?;
+            package.add_xml(
+                format!("ppt/notesSlides/{file}"),
+                content_type!("presentationml.notesSlide"),
+                &parts::extras::notes_slide(theme, &paragraphs),
+                notes_rels,
+            )?;
+        }
         let placement = place(theme, template, &content);
         diagnostics.extend(
             placement
@@ -166,7 +228,7 @@ pub fn render(
         package.add_xml(
             format!("ppt/slides/slide{}.xml", index + 1),
             content_type!("presentationml.slide"),
-            &parts::slide::slide(theme, template, &content, &placement),
+            &parts::slide::slide(theme, template, &content, &placement, page, number),
             rels,
         )?;
     }

@@ -10,7 +10,16 @@ pub const FIRST_LAYOUT_ID: u32 = MASTER_ID + 1;
 /// Slide ids start at 256 (`ST_SlideId`).
 const FIRST_SLIDE_ID: usize = 256;
 
-pub fn presentation(master_rel: &str, slide_rels: &[String], width: i64, height: i64) -> Element {
+pub fn presentation(
+    master_rel: &str,
+    notes_master_rel: Option<&str>,
+    slide_rels: &[String],
+    width: i64,
+    height: i64,
+) -> Element {
+    let notes = notes_master_rel.map(|rel| {
+        Element::new("p:notesMasterIdLst").child(Element::new("p:notesMasterId").attr("r:id", rel))
+    });
     pml_root("p:presentation")
         .child(
             Element::new("p:sldMasterIdLst").child(
@@ -19,6 +28,7 @@ pub fn presentation(master_rel: &str, slide_rels: &[String], width: i64, height:
                     .attr("r:id", master_rel),
             ),
         )
+        .children(notes)
         .child(
             Element::new("p:sldIdLst").children(slide_rels.iter().enumerate().map(
                 |(index, rel)| {

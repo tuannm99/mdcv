@@ -10,18 +10,24 @@ use std::ops::Range;
 
 use pulldown_cmark::{Event, Parser, Tag};
 
+use super::image;
 use crate::error::{ParseError, ParseResult};
+use crate::ir::Figure;
 
 const MARKER: &str = ":::";
 const LAYOUT_KEYWORD: &str = "layout";
-/// Kept free for directives GUIDE.md §9/§10.5 describes but mdcv does not have yet.
-const RESERVED: &[&str] = &["notes", "image"];
+const IMAGE_KEYWORD: &str = "image";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Kind {
     Layout(String),
     Open(String),
     Close,
+    /// A whole `::: image` block, ending at byte `end`.
+    Image {
+        figure: Figure,
+        end: usize,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,6 +35,21 @@ pub(crate) struct Directive {
     pub kind: Kind,
     /// 1-based, for diagnostics.
     pub line: usize,
+}
+
+/// An `::: image` block whose closing line has not been reached.
+struct OpenImage {
+    offset: usize,
+    line: usize,
+    body: String,
+}
+
+/// Overwrites a line with `marker` and spaces, keeping its length.
+fn overwrite(rewritten: &mut String, line: &str, marker: &str) {
+    let content = line.trim_end_matches(['\n', '\r']);
+    rewritten.push_str(marker);
+    rewritten.extend(std::iter::repeat_n(' ', content.len() - marker.len()));
+    rewritten.push_str(&line[content.len()..]);
 }
 
 pub(crate) struct Scanned {
@@ -46,33 +67,62 @@ pub(crate) fn scan(source: &str) -> ParseResult<Scanned> {
         Vec::new()
     };
 
+    let invalid = |line, reason| ParseError::InvalidDirective { line, reason };
+    let mut open_image: Option<OpenImage> = None;
     let mut offset = 0;
     for (index, line) in source.split_inclusive('\n').enumerate() {
         let content = line.trim_end_matches(['\n', '\r']);
-        let is_directive =
-            content.starts_with(MARKER) && !literal.iter().any(|range| range.contains(&offset));
-        if is_directive {
-            let line_number = index + 1;
-            let kind = parse_line(&content[MARKER.len()..]).map_err(|reason| {
-                ParseError::InvalidDirective {
+        let line_number = index + 1;
+        if let Some(mut open) = open_image.take() {
+            // The body is YAML; blanking it hides it from the Markdown parser.
+            overwrite(&mut rewritten, line, "");
+            if content.trim_end() == MARKER {
+                let figure =
+                    image::parse(&open.body).map_err(|reason| invalid(open.line, reason))?;
+                directives.insert(
+                    open.offset,
+                    Directive {
+                        kind: Kind::Image {
+                            figure,
+                            end: offset + content.len(),
+                        },
+                        line: open.line,
+                    },
+                );
+            } else if content.starts_with(MARKER) || content.trim_end() == "---" {
+                let reason = "image block is not closed with `:::`".to_string();
+                return Err(invalid(open.line, reason));
+            } else {
+                open.body.push_str(line);
+                open_image = Some(open);
+            }
+        } else if content.starts_with(MARKER) && !literal.iter().any(|r| r.contains(&offset)) {
+            let rest = &content[MARKER.len()..];
+            overwrite(&mut rewritten, line, "___");
+            if rest.starts_with([' ', '\t']) && rest.trim() == IMAGE_KEYWORD {
+                open_image = Some(OpenImage {
+                    offset,
                     line: line_number,
-                    reason,
-                }
-            })?;
-            directives.insert(
-                offset,
-                Directive {
-                    kind,
-                    line: line_number,
-                },
-            );
-            rewritten.push_str("___");
-            rewritten.extend(std::iter::repeat_n(' ', content.len() - MARKER.len()));
-            rewritten.push_str(&line[content.len()..]);
+                    body: String::new(),
+                });
+            } else {
+                let kind = parse_line(rest).map_err(|reason| invalid(line_number, reason))?;
+                directives.insert(
+                    offset,
+                    Directive {
+                        kind,
+                        line: line_number,
+                    },
+                );
+            }
         } else {
             rewritten.push_str(line);
         }
         offset += line.len();
+    }
+    if let Some(open) = open_image {
+        let reason = "image block is never closed with `:::`".to_string();
+        return Err(invalid(open.line, reason));
     }
 
     Ok(Scanned {
@@ -106,9 +156,6 @@ fn parse_line(rest: &str) -> Result<Kind, String> {
     match words.as_slice() {
         [LAYOUT_KEYWORD, name] => valid_name(name).map(Kind::Layout),
         [LAYOUT_KEYWORD, ..] => Err("expected `::: layout <name>`".to_string()),
-        [name] if RESERVED.contains(name) => {
-            Err(format!("`{name}` is reserved and not supported yet"))
-        }
         [name] => valid_name(name).map(Kind::Open),
         _ => Err("expected a single region name".to_string()),
     }

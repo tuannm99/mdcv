@@ -84,25 +84,7 @@ pub fn render(
         body.slide(slide)?;
     }
 
-    let mut root = Element::new("w:document")
-        .attr("xmlns:w", NS_W)
-        .attr("xmlns:r", NS_R)
-        .attr("xmlns:wp", NS_WP)
-        .attr("xmlns:a", NS_A);
-    // A light document keeps Word's own white page; a dark theme needs its background
-    // for the text to be readable.
-    if drawing_theme::slots_are_swapped(theme) {
-        root = root.child(
-            Element::new("w:background")
-                .attr("w:color", styles::hex(&theme.colors.background))
-                .attr("w:themeColor", "background1"),
-        );
-    }
-    let root = root.child(
-        Element::new("w:body")
-            .children(body.take_blocks())
-            .child(section()),
-    );
+    let blocks = body.take_blocks();
 
     let mut package = Package::default();
     package
@@ -122,6 +104,41 @@ pub fn render(
         diagnostics,
         ..
     } = body;
+    let numbered = document
+        .metadata
+        .slide_numbers
+        .unwrap_or(theme.page_number.enabled);
+    let mut references = Vec::new();
+    if let Some(header) = &document.metadata.header {
+        let rel = rels.add(rel_type!("header"), "header1.xml");
+        references.push(("w:headerReference", rel));
+        package.add_xml(
+            "word/header1.xml",
+            word_type!("header"),
+            &page_part("w:hdr", vec![page_line("Header", text_run(header))]),
+            Relationships::default(),
+        )?;
+    }
+    let mut footer = Vec::new();
+    if let Some(text) = &document.metadata.footer {
+        footer.push(page_line("Footer", text_run(text)));
+    }
+    if numbered {
+        let field = Element::new("w:fldSimple")
+            .attr("w:instr", " PAGE ")
+            .child(text_run("1"));
+        footer.push(page_line("PageNumber", field));
+    }
+    if !footer.is_empty() {
+        let rel = rels.add(rel_type!("footer"), "footer1.xml");
+        references.push(("w:footerReference", rel));
+        package.add_xml(
+            "word/footer1.xml",
+            word_type!("footer"),
+            &page_part("w:ftr", footer),
+            Relationships::default(),
+        )?;
+    }
     let has_footnotes = !footnotes.is_empty();
     if has_footnotes {
         rels.add(rel_type!("footnotes"), "footnotes.xml");
@@ -132,6 +149,26 @@ pub fn render(
             footnote_part.rels,
         )?;
     }
+    let mut root = Element::new("w:document")
+        .attr("xmlns:w", NS_W)
+        .attr("xmlns:r", NS_R)
+        .attr("xmlns:wp", NS_WP)
+        .attr("xmlns:a", NS_A);
+    // A light document keeps Word's own white page; a dark theme needs its background
+    // for the text to be readable.
+    if drawing_theme::slots_are_swapped(theme) {
+        root = root.child(
+            Element::new("w:background")
+                .attr("w:color", styles::hex(&theme.colors.background))
+                .attr("w:themeColor", "background1"),
+        );
+    }
+    let root = root.child(
+        Element::new("w:body")
+            .children(blocks)
+            .child(section(references)),
+    );
+
     package.add_xml(
         "word/document.xml",
         word_type!("document.main"),
@@ -207,7 +244,26 @@ fn footnotes_part(footnotes: Vec<Element>) -> Element {
         .children(footnotes)
 }
 
-fn section() -> Element {
+fn text_run(text: &str) -> Element {
+    Element::new("w:r").child(Element::new("w:t").attr("xml:space", "preserve").text(text))
+}
+
+fn page_line(style: &str, content: Element) -> Element {
+    Element::new("w:p")
+        .child(Element::new("w:pPr").child(Element::new("w:pStyle").attr("w:val", style)))
+        .child(content)
+}
+
+/// A header or footer part.
+fn page_part(root: &'static str, paragraphs: Vec<Element>) -> Element {
+    Element::new(root)
+        .attr("xmlns:w", NS_W)
+        .attr("xmlns:r", NS_R)
+        .children(paragraphs)
+}
+
+/// `references` are the header and footer, as `(element, relationship id)`.
+fn section(references: Vec<(&'static str, String)>) -> Element {
     let margins = ["w:top", "w:right", "w:bottom", "w:left"]
         .into_iter()
         .fold(Element::new("w:pgMar"), |element, side| {
@@ -217,6 +273,11 @@ fn section() -> Element {
         .attr("w:footer", MARGIN / 2)
         .attr("w:gutter", 0);
     Element::new("w:sectPr")
+        .children(references.into_iter().map(|(name, rel)| {
+            Element::new(name)
+                .attr("w:type", "default")
+                .attr("r:id", rel)
+        }))
         .child(
             Element::new("w:pgSz")
                 .attr("w:w", PAGE_WIDTH)

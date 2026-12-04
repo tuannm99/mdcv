@@ -152,6 +152,7 @@ p {{ margin: 0 0 var(--mdcv-spacing-paragraph) 0; }}
 a {{ color: var(--mdcv-color-accent); }}
 
 .mdcv-slide {{
+  position: relative;
   box-sizing: border-box;
   width: var(--mdcv-slide-width);
   min-height: var(--mdcv-slide-height);
@@ -187,11 +188,28 @@ a {{ color: var(--mdcv-color-accent); }}
 .mdcv-footnote {{ display: flex; gap: 0.5em; }}
 .mdcv-footnote p {{ margin: 0 0 0.3em 0; }}
 
-.mdcv-slide-number {{
+.mdcv-page-header, .mdcv-page-footer {{
   color: var(--mdcv-color-muted);
   font-size: 0.8em;
-  text-align: right;
 }}
+.mdcv-page-header {{ margin-bottom: var(--mdcv-spacing-paragraph); }}
+.mdcv-page-footer {{
+  display: flex;
+  justify-content: space-between;
+  position: absolute;
+  left: var(--mdcv-slide-padding);
+  right: var(--mdcv-slide-padding);
+  bottom: calc(var(--mdcv-slide-padding) / 4);
+}}
+.mdcv-slide-number {{ margin-left: auto; color: {page_number}; }}
+.mdcv-notes {{ display: none; }}
+body.mdcv-show-notes .mdcv-notes {{
+  display: block;
+  margin-top: var(--mdcv-spacing-section);
+  border-top: 1px dashed var(--mdcv-color-muted);
+  font-size: 0.8em;
+}}
+@media print {{ body.mdcv-show-notes .mdcv-notes {{ display: none; }} }}
 
 blockquote {{
   margin: 0 0 var(--mdcv-spacing-paragraph) 0;
@@ -240,6 +258,11 @@ figure.mdcv-image img {{
   max-width: 100%;
   height: auto;
 }}
+figure.mdcv-sized img, figure.mdcv-cover img {{ width: 100%; }}
+figure.mdcv-cover img {{ aspect-ratio: var(--mdcv-ratio); object-fit: cover; }}
+figure.mdcv-align-left {{ margin-right: auto; text-align: left; }}
+figure.mdcv-align-center {{ margin-left: auto; margin-right: auto; }}
+figure.mdcv-align-right {{ margin-left: auto; text-align: right; }}
 figure.mdcv-diagram svg {{
   max-width: 100%;
   height: auto;
@@ -335,5 +358,10 @@ body.mdcv-present .mdcv-slide.mdcv-current {{
         slide_height = in_to_px(slide.height),
         slide_padding = in_to_px(slide.padding),
         slide_background = slide.background,
+        page_number = theme
+            .page_number
+            .color
+            .as_deref()
+            .unwrap_or("var(--mdcv-color-muted)"),
     )
 }

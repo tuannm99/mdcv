@@ -5,8 +5,10 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use mdcv_core::ir::{
-    Block, BlockNode, ColumnAlignment, Footnote, ImageRef, Inline, Slide, TableBlock,
+    Block, BlockNode, ColumnAlignment, Figure, Footnote, HorizontalAlign, ImageRef, Inline, Slide,
+    TableBlock,
 };
+use mdcv_layout::Alignment;
 use mdcv_theme::{CodeForeground, Theme, TypeStyle};
 
 use crate::diagnostics::{block_kind, Diagnostic};
@@ -15,7 +17,7 @@ use crate::model::{
     Bullet, Font, Paragraph, Picture, Run, RunStyle, Segment, SlideContent, Table, Title,
 };
 use crate::selection::Selected;
-use mdcv_ooxml::media::{Graphic, MediaId, MediaStore, Mermaid};
+use mdcv_ooxml::media::{Crop, Graphic, MediaId, MediaStore, Mermaid};
 use mdcv_ooxml::package::{Relationships, HYPERLINK_REL, IMAGE_REL};
 use mdcv_ooxml::uri::external_uri;
 
@@ -29,6 +31,8 @@ const TABLE_SCALE: f32 = 0.8;
 const CAPTION_SCALE: f32 = 0.75;
 const CODE_LINE_HEIGHT: f32 = 1.35;
 const FOOTNOTE_SCALE: f32 = 0.7;
+/// Points.
+const NOTES_SIZE: f32 = 12.0;
 
 #[derive(Debug, Clone, Copy, Default)]
 struct Context {
@@ -55,6 +59,8 @@ pub struct ContentBuilder<'a> {
     sources: &'a Sources<'a>,
     media: &'a mut MediaStore,
     media_rels: HashMap<MediaId, String>,
+    /// Building a notes page, which holds text only.
+    notes: bool,
     /// Images met inside the text being built, placed right after it.
     pending_images: Vec<ImageRef>,
     segments: Vec<Segment>,
@@ -78,6 +84,7 @@ impl<'a> ContentBuilder<'a> {
             sources,
             media,
             media_rels: HashMap::new(),
+            notes: false,
             pending_images: Vec::new(),
             segments: Vec::new(),
         }
@@ -114,10 +121,31 @@ impl<'a> ContentBuilder<'a> {
             }
             bodies.push(std::mem::take(&mut self.segments));
         }
-        for node in &slide.speaker_notes {
-            self.unsupported(block_kind(&node.block));
-        }
         Ok(SlideContent { title, bodies })
+    }
+
+    /// The paragraphs of a notes page.
+    pub fn build_notes(mut self, blocks: &[BlockNode]) -> PptxResult<Vec<Paragraph>> {
+        self.notes = true;
+        for node in blocks {
+            self.block(node, Context::default())?;
+        }
+        let scale = NOTES_SIZE / self.theme.typography.body.size;
+        let mut paragraphs = Vec::new();
+        for segment in self.segments {
+            if let Segment::Text(text) | Segment::Code(text) = segment {
+                paragraphs.extend(text);
+            }
+        }
+        for paragraph in &mut paragraphs {
+            resize(paragraph, scale);
+            for run in &mut paragraph.runs {
+                let (Run::Text(_, style) | Run::Break(style)) = run;
+                // Colors chosen for slide backgrounds may not show on paper.
+                style.color = "tx1";
+            }
+        }
+        Ok(paragraphs)
     }
 
     /// The opening paragraph is set small, after the footnote's number.
@@ -140,6 +168,15 @@ impl<'a> ContentBuilder<'a> {
     }
 
     fn block(&mut self, node: &BlockNode, context: Context) -> PptxResult<()> {
+        if self.notes
+            && matches!(
+                node.block,
+                Block::Table(_) | Block::Image(_) | Block::Figure(_) | Block::MermaidDiagram(_)
+            )
+        {
+            self.not_in_notes(block_kind(&node.block));
+            return Ok(());
+        }
         match &node.block {
             Block::Heading { level, inline } => {
                 let paragraph = self.heading(*level, inline, context);
@@ -172,14 +209,15 @@ impl<'a> ContentBuilder<'a> {
                 self.report_moved_images();
                 self.flush_images()?;
             }
-            Block::Image(image) => self.image(image)?,
+            Block::Image(image) => self.image(image, None)?,
+            Block::Figure(figure) => self.image(&figure.image, Some(figure))?,
             Block::MermaidDiagram(diagram) => match self.sources.mermaid {
                 Some(mermaid) => {
                     let graphic = self
                         .media
                         .diagram(mermaid, &diagram.source)
                         .map_err(|e| PptxError::media(self.slide, e))?;
-                    self.picture(graphic, "Mermaid diagram", diagram.title.as_deref());
+                    self.picture(graphic, "Mermaid diagram", diagram.title.as_deref(), None);
                 }
                 None => self
                     .diagnostics
@@ -293,7 +331,18 @@ impl<'a> ContentBuilder<'a> {
     }
 
     /// An image on its own, or one moved out of the text that contained it.
-    fn image(&mut self, image: &ImageRef) -> PptxResult<()> {
+    fn not_in_notes(&mut self, kind: &'static str) {
+        self.diagnostics.push(Diagnostic::NotInNotes {
+            slide: self.slide,
+            kind,
+        });
+    }
+
+    fn image(&mut self, image: &ImageRef, figure: Option<&Figure>) -> PptxResult<()> {
+        if self.notes {
+            self.not_in_notes("image");
+            return Ok(());
+        }
         let Some(markdown_dir) = self.sources.markdown_dir else {
             self.diagnostics
                 .push(Diagnostic::ImageWithoutBaseDirectory {
@@ -306,18 +355,39 @@ impl<'a> ContentBuilder<'a> {
             .media
             .image(markdown_dir, self.sources.asset_dirs, &image.source)
             .map_err(|e| PptxError::media(self.slide, e))?;
-        self.picture(graphic, &image.alt, image.title.as_deref());
+        self.picture(graphic, &image.alt, image.title.as_deref(), figure);
         Ok(())
     }
 
-    fn picture(&mut self, graphic: Graphic, alt: &str, caption: Option<&str>) {
+    fn picture(
+        &mut self,
+        graphic: Graphic,
+        alt: &str,
+        caption: Option<&str>,
+        figure: Option<&Figure>,
+    ) {
+        let (graphic, crop) = match figure.and_then(|f| f.cover) {
+            Some(ratio) => graphic.cover(ratio),
+            None => (graphic, Crop::default()),
+        };
+        // A chosen width or a box to fill may enlarge the picture.
+        let sized = figure.is_some_and(|f| f.width.is_some() || f.cover.is_some());
         let picture = Picture {
             raster_rel: self.media_rel(graphic.raster),
             svg_rel: graphic.svg.map(|id| self.media_rel(id)),
             alt: alt.to_string(),
             width: graphic.width,
             height: graphic.height,
-            max_enlarge: graphic.max_enlarge,
+            max_enlarge: graphic.max_enlarge.filter(|_| !sized),
+            width_share: figure
+                .and_then(|f| f.width)
+                .map_or(1.0, |percent| f32::from(percent) / 100.0),
+            align: figure.and_then(|f| f.align).map(|align| match align {
+                HorizontalAlign::Left => Alignment::Start,
+                HorizontalAlign::Center => Alignment::Center,
+                HorizontalAlign::Right => Alignment::End,
+            }),
+            crop,
         };
         self.segments.push(Segment::Picture(picture));
         if let Some(caption) = caption {
@@ -370,7 +440,7 @@ impl<'a> ContentBuilder<'a> {
 
     fn flush_images(&mut self) -> PptxResult<()> {
         for image in std::mem::take(&mut self.pending_images) {
-            self.image(&image)?;
+            self.image(&image, None)?;
         }
         Ok(())
     }
@@ -575,13 +645,22 @@ impl<'a> ContentBuilder<'a> {
 
 /// Scales a paragraph's type, tightening the space after it.
 fn shrink(paragraph: &mut Paragraph, factor: f32) {
+    resize(paragraph, factor);
+    paragraph.space_after /= 2.0;
+    for run in &mut paragraph.runs {
+        let (Run::Text(_, style) | Run::Break(style)) = run;
+        style.color = "accent4";
+    }
+}
+
+fn resize(paragraph: &mut Paragraph, factor: f32) {
     paragraph.size *= factor;
     paragraph.line *= factor;
-    paragraph.space_after *= factor / 2.0;
+    paragraph.space_before *= factor;
+    paragraph.space_after *= factor;
     for run in &mut paragraph.runs {
         let (Run::Text(_, style) | Run::Break(style)) = run;
         style.size *= factor;
-        style.color = "accent4";
     }
 }
 

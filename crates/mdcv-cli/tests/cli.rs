@@ -340,3 +340,25 @@ fn every_built_in_theme_builds_every_format_without_files_on_disk() {
         }
     }
 }
+
+#[test]
+fn no_notes_keeps_speaker_notes_out() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("a.md"),
+        "a\n\n::: notes\nsecret-note\n:::\n",
+    )
+    .unwrap();
+    let build = |extra: &[&str]| {
+        let status = std::process::Command::new(env!("CARGO_BIN_EXE_mdcv"))
+            .current_dir(dir.path())
+            .args(["build", "a.md", "--to", "html", "-q"])
+            .args(extra)
+            .status()
+            .unwrap();
+        assert!(status.success());
+        std::fs::read_to_string(dir.path().join("a.html")).unwrap()
+    };
+    assert!(build(&[]).contains("secret-note"));
+    assert!(!build(&["--no-notes"]).contains("secret-note"));
+}

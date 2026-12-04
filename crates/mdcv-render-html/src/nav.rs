@@ -40,6 +40,9 @@ pub fn script() -> String {
   });
 
   document.addEventListener("keydown", function (event) {
+    if (event.key === "n" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      document.body.classList.toggle("mdcv-show-notes");
+    }
     if (!presenting) return;
     if (event.key === "ArrowRight" || event.key === "PageDown") go(1);
     else if (event.key === "ArrowLeft" || event.key === "PageUp") go(-1);

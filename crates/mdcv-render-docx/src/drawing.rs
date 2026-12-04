@@ -1,5 +1,6 @@
 //! Inline pictures.
 
+use mdcv_ooxml::media::Crop;
 use mdcv_ooxml::theme::NS_A;
 use mdcv_ooxml::xml::Element;
 
@@ -13,6 +14,7 @@ pub struct Picture<'a> {
     pub raster_rel: &'a str,
     pub svg_rel: Option<&'a str>,
     pub alt: &'a str,
+    pub crop: Crop,
     /// EMU.
     pub width: i64,
     pub height: i64,
@@ -53,6 +55,7 @@ pub fn run(picture: &Picture) -> Element {
         .child(
             Element::new("pic:blipFill")
                 .child(blip)
+                .children(picture.crop.source_rect())
                 .child(Element::new("a:stretch").child(Element::new("a:fillRect"))),
         )
         .child(

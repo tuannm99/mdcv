@@ -247,6 +247,32 @@ pub fn styles(theme: &Theme) -> Element {
                 scale.half_points(body.size * CAPTION_SCALE),
             )),
     )
+    .children(
+        [
+            ("Header", "header", "left", None),
+            ("Footer", "footer", "left", None),
+            (
+                "PageNumber",
+                "Page Number Line",
+                "right",
+                theme.page_number.color.as_deref(),
+            ),
+        ]
+        .into_iter()
+        .map(|(id, name, align, color)| {
+            let color = color.unwrap_or(&theme.colors.muted);
+            style("paragraph", id, name)
+                .child(
+                    Element::new("w:pPr")
+                        .child(spacing(0, 0, 240))
+                        .child(value("w:jc", align)),
+                )
+                .child(sizes(
+                    Element::new("w:rPr").child(value("w:color", hex(color))),
+                    scale.half_points(body.size * CAPTION_SCALE),
+                ))
+        }),
+    )
     .child(
         style("paragraph", "FootnoteText", "footnote text")
             .child(Element::new("w:pPr").child(spacing(0, 0, 240)))

@@ -3,6 +3,7 @@
 use mdcv_ooxml::theme::slots_are_swapped;
 use mdcv_theme::Theme;
 
+use super::extras::{self, PageSettings};
 use super::presentation::FIRST_LAYOUT_ID;
 use super::shapes::{font_size, scheme_fill, slide_title, text_box, title_template, TextBox};
 use super::{graphics, pml_root, srgb};
@@ -17,7 +18,7 @@ const FIRST_SHAPE_ID: usize = 2;
 
 /// The mandatory root group of a shape tree. Shape id 1 is taken by the group, so
 /// shapes added later must start at 2.
-fn empty_shape_tree() -> Element {
+pub(super) fn empty_shape_tree() -> Element {
     Element::new("p:spTree")
         .child(
             Element::new("p:nvGrpSpPr")
@@ -34,11 +35,17 @@ fn inherit_color_map() -> Element {
 
 /// The background lives on the master so every slide inherits it and a user can
 /// change it in one place.
-pub fn slide_master(theme: &Theme, fallback: &Template, layout_rels: &[String]) -> Element {
+pub fn slide_master(
+    theme: &Theme,
+    fallback: &Template,
+    layout_rels: &[String],
+    page: PageSettings,
+) -> Element {
     let mut tree = empty_shape_tree();
     if let Some(region) = fallback.title {
         tree = tree.child(title_template(FIRST_SHAPE_ID, region));
     }
+    tree = tree.children(extras::strip(theme, page, FIRST_SHAPE_ID + 1, None));
 
     let [bg1, tx1, bg2, tx2] = if slots_are_swapped(theme) {
         ["dk1", "lt1", "dk2", "lt2"]
@@ -106,11 +113,12 @@ fn text_styles(theme: &Theme) -> Element {
         .child(Element::new("p:otherStyle"))
 }
 
-pub fn layout(template: &Template) -> Element {
+pub fn layout(theme: &Theme, template: &Template, page: PageSettings) -> Element {
     let mut tree = empty_shape_tree();
     if let Some(region) = template.title {
         tree = tree.child(title_template(FIRST_SHAPE_ID, region));
     }
+    tree = tree.children(extras::strip(theme, page, FIRST_SHAPE_ID + 1, None));
     pml_root("p:sldLayout")
         .attr("type", "cust")
         .attr("preserve", 1)
@@ -127,6 +135,8 @@ pub fn slide(
     template: &Template,
     content: &SlideContent,
     placement: &Placement,
+    page: PageSettings,
+    number: u32,
 ) -> Element {
     let mut tree = empty_shape_tree();
     let mut id = FIRST_SHAPE_ID;
@@ -151,6 +161,7 @@ pub fn slide(
             id += 1;
         }
     }
+    tree = tree.children(extras::strip(theme, page, id, Some(number)));
     pml_root("p:sld")
         .child(Element::new("p:cSld").child(tree))
         .child(inherit_color_map())

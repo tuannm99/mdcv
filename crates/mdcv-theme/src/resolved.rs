@@ -14,7 +14,16 @@ pub struct Theme {
     pub spacing: Spacing,
     pub slide: Slide,
     pub elements: serde_norway::Mapping,
+    /// `elements.page_number`.
+    pub page_number: PageNumber,
     pub assets: serde_norway::Mapping,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PageNumber {
+    pub enabled: bool,
+    /// Renderers fall back to the muted color.
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

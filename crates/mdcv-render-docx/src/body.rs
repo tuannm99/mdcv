@@ -4,9 +4,10 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use mdcv_core::ir::{
-    Block, BlockNode, ColumnAlignment, Footnote, ImageRef, Inline, Slide, TableBlock,
+    Block, BlockNode, ColumnAlignment, Footnote, HorizontalAlign, ImageRef, Inline, Slide,
+    TableBlock,
 };
-use mdcv_ooxml::media::{Graphic, MediaId, MediaStore, Mermaid};
+use mdcv_ooxml::media::{Crop, Graphic, MediaId, MediaStore, Mermaid};
 use mdcv_ooxml::package::{Relationships, HYPERLINK_REL, IMAGE_REL};
 use mdcv_ooxml::uri::external_uri;
 use mdcv_ooxml::xml::Element;
@@ -115,6 +116,14 @@ pub struct Part {
     media: HashMap<MediaId, String>,
 }
 
+/// What a `::: image` block asks of its picture.
+#[derive(Debug, Clone, Copy, Default)]
+struct Sizing {
+    width: Option<u8>,
+    cover: Option<(u16, u16)>,
+    align: Option<&'static str>,
+}
+
 pub struct BodyBuilder<'a> {
     theme: &'a Theme,
     sources: Sources<'a>,
@@ -163,7 +172,8 @@ impl<'a> BodyBuilder<'a> {
         for footnote in &slide.footnotes {
             self.footnote(footnote)?;
         }
-        for _ in &slide.speaker_notes {
+        // Notes are for the presenter; a document would show them to every reader.
+        if !slide.speaker_notes.is_empty() {
             self.unsupported("speaker note");
         }
         Ok(())
@@ -269,16 +279,32 @@ impl<'a> BodyBuilder<'a> {
             }
             Block::CodeBlock { source, .. } => self.code_block(source, context),
             Block::Table(table) => self.table(table, context)?,
-            Block::Image(image) => self.figure(image, context)?,
+            Block::Image(image) => self.figure(image, Sizing::default(), context)?,
+            Block::Figure(figure) => {
+                let sizing = Sizing {
+                    width: figure.width,
+                    cover: figure.cover,
+                    align: figure.align.map(|align| match align {
+                        HorizontalAlign::Left => "left",
+                        HorizontalAlign::Center => "center",
+                        HorizontalAlign::Right => "right",
+                    }),
+                };
+                self.figure(&figure.image, sizing, context)?;
+            }
             Block::MermaidDiagram(diagram) => match self.sources.mermaid {
                 Some(mermaid) => {
                     let graphic = self
                         .media
                         .diagram(mermaid, &diagram.source)
                         .map_err(|e| DocxError::media(self.slide, e))?;
-                    let run =
-                        self.picture(graphic, "Mermaid diagram", TEXT_WIDTH - context.indent());
-                    self.figure_paragraphs(run, diagram.title.as_deref(), context);
+                    let run = self.picture(
+                        graphic,
+                        "Mermaid diagram",
+                        TEXT_WIDTH - context.indent(),
+                        Sizing::default(),
+                    );
+                    self.figure_paragraphs(run, diagram.title.as_deref(), None, context);
                 }
                 None => self
                     .diagnostics
@@ -468,19 +494,25 @@ impl<'a> BodyBuilder<'a> {
     }
 
     /// An image on its own line, centred, with its title as the caption.
-    fn figure(&mut self, image: &ImageRef, context: Context) -> DocxResult<()> {
-        if let Some(run) = self.image(image, TEXT_WIDTH - context.indent())? {
-            self.figure_paragraphs(run, image.title.as_deref(), context);
+    fn figure(&mut self, image: &ImageRef, sizing: Sizing, context: Context) -> DocxResult<()> {
+        if let Some(run) = self.image(image, TEXT_WIDTH - context.indent(), sizing)? {
+            self.figure_paragraphs(run, image.title.as_deref(), sizing.align, context);
         }
         Ok(())
     }
 
-    fn figure_paragraphs(&mut self, run: Element, caption: Option<&str>, context: Context) {
+    fn figure_paragraphs(
+        &mut self,
+        run: Element,
+        caption: Option<&str>,
+        align: Option<&'static str>,
+        context: Context,
+    ) {
         self.blocks.push(paragraph(
             ParagraphSpec {
                 keep_next: caption.is_some(),
                 indent: context.indent(),
-                centered: Some("center"),
+                centered: Some(align.unwrap_or("center")),
                 ..ParagraphSpec::default()
             },
             vec![run],
@@ -500,7 +532,12 @@ impl<'a> BodyBuilder<'a> {
     }
 
     /// A run showing `image`, at most `width` twentieths of a point wide.
-    fn image(&mut self, image: &ImageRef, width: i64) -> DocxResult<Option<Element>> {
+    fn image(
+        &mut self,
+        image: &ImageRef,
+        width: i64,
+        sizing: Sizing,
+    ) -> DocxResult<Option<Element>> {
         let Some(markdown_dir) = self.sources.markdown_dir else {
             self.diagnostics
                 .push(Diagnostic::ImageWithoutBaseDirectory {
@@ -513,17 +550,28 @@ impl<'a> BodyBuilder<'a> {
             .media
             .image(markdown_dir, self.sources.asset_dirs, &image.source)
             .map_err(|e| DocxError::media(self.slide, e))?;
-        Ok(Some(self.picture(graphic, &image.alt, width)))
+        Ok(Some(self.picture(graphic, &image.alt, width, sizing)))
     }
 
-    /// Keeps the aspect ratio and never enlarges past the natural size.
-    fn picture(&mut self, graphic: Graphic, alt: &str, width: i64) -> Element {
-        let available = width.max(LIST_INDENT) as f32 / TWIPS_PER_POINT;
+    /// Keeps the aspect ratio. Only a chosen width or a box to fill enlarges past the
+    /// natural size.
+    fn picture(&mut self, graphic: Graphic, alt: &str, width: i64, sizing: Sizing) -> Element {
+        let (graphic, crop) = match sizing.cover {
+            Some(ratio) => graphic.cover(ratio),
+            None => (graphic, Crop::default()),
+        };
+        let share = sizing
+            .width
+            .map_or(1.0, |percent| f32::from(percent) / 100.0);
+        let available = width.max(LIST_INDENT) as f32 / TWIPS_PER_POINT * share;
         let natural_width = graphic.width.max(1.0);
         let natural_height = graphic.height.max(1.0);
-        let scale = (available / natural_width)
-            .min(MAX_PICTURE_HEIGHT_POINTS / natural_height)
-            .min(1.0);
+        let scale = (available / natural_width).min(MAX_PICTURE_HEIGHT_POINTS / natural_height);
+        let scale = if sizing.width.is_some() || sizing.cover.is_some() {
+            scale
+        } else {
+            scale.min(1.0)
+        };
         let emu = |points: f32| ((points * scale * EMU_PER_POINT).round() as i64).max(1);
         let raster = self.media_rel(graphic.raster);
         let svg = graphic.svg.map(|id| self.media_rel(id));
@@ -533,6 +581,7 @@ impl<'a> BodyBuilder<'a> {
             raster_rel: &raster,
             svg_rel: svg.as_deref(),
             alt,
+            crop,
             width: emu(natural_width),
             height: emu(natural_height),
         })
@@ -600,7 +649,7 @@ impl<'a> BodyBuilder<'a> {
                     }
                     None => out.extend(self.inline(inline, style, width)?),
                 },
-                Inline::Image(image) => out.extend(self.image(image, width)?),
+                Inline::Image(image) => out.extend(self.image(image, width, Sizing::default())?),
                 Inline::FootnoteReference(number) => out.push(self.footnote_reference(*number)),
             }
         }

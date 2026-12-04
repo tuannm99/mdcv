@@ -506,3 +506,41 @@ fn footnotes_are_linked_and_shown_on_their_slide() {
         .unwrap();
     assert!(aside.contains("the note"));
 }
+
+#[test]
+fn image_blocks_carry_their_presentation() {
+    let dir = TempDir::new().unwrap();
+    write_test_png(dir.path(), "photo.png");
+    let doc = mdcv_core::parse(
+        "::: image\nsrc: photo.png\nwidth: 40%\nalign: left\nfit: cover\nratio: 4:3\ncaption: C\n:::\n",
+    )
+    .unwrap();
+    let ctx = RenderContext {
+        markdown_dir: dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: None,
+        layouts: None,
+    };
+    let html = render(&doc, &default_theme(), &mut AssetRegistry::new(), &ctx)
+        .unwrap()
+        .html;
+    assert!(html.contains(r#"class="mdcv-image mdcv-sized mdcv-cover mdcv-align-left" style="width:40%;--mdcv-ratio:4 / 3;""#));
+    assert!(html.contains("<figcaption>C</figcaption>"));
+}
+
+#[test]
+fn notes_are_hidden_and_page_settings_repeat_on_slides() {
+    let html = render_html(
+        "---\nheader: Top\nfooter: <b>\n---\n\na\n\n::: notes\nsecret\n:::\n\n---\n\nb\n",
+        &default_theme(),
+    );
+    assert_eq!(
+        html.matches(r#"<header class="mdcv-page-header">Top"#)
+            .count(),
+        2
+    );
+    assert!(html.contains(r#"<span>&lt;b&gt;</span><span class="mdcv-slide-number">2</span>"#));
+    assert!(html.contains(r#"<aside class="mdcv-notes"><p>secret</p></aside>"#));
+    assert!(html.contains(".mdcv-notes { display: none; }"));
+}
