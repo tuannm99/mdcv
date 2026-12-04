@@ -45,11 +45,11 @@ Trình duyệt:
 | Parser, IR, theme, kế thừa, layout, ảnh, Mermaid, cache, lỗi | Có test tự động |
 | PPTX mở đúng trong PowerPoint (6, 7) | **Chờ kiểm tra thủ công**; người dùng mới xác nhận phần text và layout |
 | Theme riêng không cần sửa Rust | Có test và ví dụ |
-| Font và asset riêng | Font chỉ nhúng vào HTML |
+| Font và asset riêng | Font nhúng vào HTML và DOCX, chưa vào PPTX |
 
 ## Giới hạn đã biết
 
 - Directive đổi style của một thành phần: chưa làm.
 - Bo góc, và đổ bóng khối code trong DOCX: chưa làm.
-- Nhúng font vào PPTX/DOCX: không làm.
+- Nhúng font vào PPTX: không làm (DOCX nhúng TTF; chưa kiểm tra bằng Word).
 - Tràn nội dung trong PPTX chỉ ước lượng; chỉ tách slide khi có `--split-overflow`.

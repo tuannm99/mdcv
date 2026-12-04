@@ -103,7 +103,7 @@ mdcv build deck.md --to pptx --theme cong-ty
 
 `mdcv` tìm theme trong `themes/` cạnh file Markdown và trong thư mục hiện tại. Theme
 có thể kèm logo và file font ([docs/custom-branding.md](docs/custom-branding.md)); font
-chỉ nhúng vào HTML.
+nhúng được vào HTML và DOCX, chưa vào PPTX.
 
 ## Giới hạn chính
 

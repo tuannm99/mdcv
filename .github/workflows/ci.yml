@@ -61,7 +61,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
             libreoffice-impress libreoffice-writer poppler-utils imagemagick \
-            fonts-liberation fonts-dejavu
+            fonts-liberation fonts-dejavu python3-fonttools
       - run: scripts/visual.sh
       - uses: actions/upload-artifact@v4
         if: always()

@@ -208,7 +208,8 @@ fn execute(args: &BuildArgs, dry_run: bool) -> Result<usize, String> {
         warnings: Cell::new(0),
     };
     job.detail(format!("theme: {}", job.theme.name));
-    if args.to != Format::Html {
+    // The DOCX renderer embeds them and reports the ones it cannot.
+    if args.to == Format::Pptx {
         let fonts = &job.theme.fonts;
         for font in [&fonts.heading, &fonts.body, &fonts.code] {
             if !font.files.is_empty() {

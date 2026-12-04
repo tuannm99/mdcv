@@ -9,6 +9,7 @@ mod body;
 mod diagnostics;
 mod drawing;
 mod error;
+mod fonts;
 mod numbering;
 mod page;
 mod renderer;
