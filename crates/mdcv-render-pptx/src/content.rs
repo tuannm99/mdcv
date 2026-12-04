@@ -4,7 +4,9 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use mdcv_core::ir::{Block, BlockNode, ColumnAlignment, ImageRef, Inline, Slide, TableBlock};
+use mdcv_core::ir::{
+    Block, BlockNode, ColumnAlignment, Footnote, ImageRef, Inline, Slide, TableBlock,
+};
 use mdcv_theme::{CodeForeground, Theme, TypeStyle};
 
 use crate::diagnostics::{block_kind, Diagnostic};
@@ -26,6 +28,7 @@ const CODE_SCALE: f32 = 0.8;
 const TABLE_SCALE: f32 = 0.8;
 const CAPTION_SCALE: f32 = 0.75;
 const CODE_LINE_HEIGHT: f32 = 1.35;
+const FOOTNOTE_SCALE: f32 = 0.7;
 
 #[derive(Debug, Clone, Copy, Default)]
 struct Context {
@@ -103,10 +106,37 @@ impl<'a> ContentBuilder<'a> {
             }
             bodies.push(std::mem::take(&mut self.segments));
         }
+        // Footnotes follow the content of the last region.
+        if !slide.footnotes.is_empty() {
+            self.segments = bodies.pop().unwrap_or_default();
+            for footnote in &slide.footnotes {
+                self.footnote(footnote)?;
+            }
+            bodies.push(std::mem::take(&mut self.segments));
+        }
         for node in &slide.speaker_notes {
             self.unsupported(block_kind(&node.block));
         }
         Ok(SlideContent { title, bodies })
+    }
+
+    /// The opening paragraph is set small, after the footnote's number.
+    fn footnote(&mut self, footnote: &Footnote) -> PptxResult<()> {
+        let mut blocks = footnote.blocks.as_slice();
+        let mut inline = vec![Inline::Text(format!("{}. ", footnote.number))];
+        if let Some((first, rest)) = blocks.split_first() {
+            if let Block::Paragraph(opening) = &first.block {
+                inline.extend(opening.iter().cloned());
+                blocks = rest;
+            }
+        }
+        let mut paragraph = self.body_paragraph(&inline, Context::default());
+        shrink(&mut paragraph, FOOTNOTE_SCALE);
+        self.push_text_block(paragraph)?;
+        for node in blocks {
+            self.block(node, Context::default())?;
+        }
+        Ok(())
     }
 
     fn block(&mut self, node: &BlockNode, context: Context) -> PptxResult<()> {
@@ -235,6 +265,7 @@ impl<'a> ContentBuilder<'a> {
                             size,
                             bold: row == 0,
                             italic: false,
+                            superscript: false,
                             font: Font::Minor,
                             color: "tx1",
                             link: None,
@@ -296,6 +327,7 @@ impl<'a> ContentBuilder<'a> {
                 size,
                 bold: false,
                 italic: false,
+                superscript: false,
                 font: Font::Minor,
                 color: "accent4",
                 link: None,
@@ -362,6 +394,7 @@ impl<'a> ContentBuilder<'a> {
             size: style.size,
             bold: is_bold(&style.weight),
             italic: context.quoted,
+            superscript: false,
             font: Font::Major,
             color: "tx1",
             link: None,
@@ -378,6 +411,7 @@ impl<'a> ContentBuilder<'a> {
             size: style.size,
             bold: is_bold(&style.weight),
             italic: context.quoted,
+            superscript: false,
             font: Font::Minor,
             color: if context.quoted { "accent4" } else { "tx1" },
             link: None,
@@ -415,6 +449,13 @@ impl<'a> ContentBuilder<'a> {
                 Inline::Text(text) => push_text(runs, text, style),
                 Inline::SoftBreak => push_text(runs, " ", style),
                 Inline::HardBreak => runs.push(Run::Break(style.clone())),
+                Inline::FootnoteReference(number) => {
+                    let style = RunStyle {
+                        superscript: true,
+                        ..style.clone()
+                    };
+                    push_text(runs, &number.to_string(), &style);
+                }
                 Inline::Strong(inner) => {
                     let style = RunStyle {
                         bold: true,
@@ -471,6 +512,7 @@ impl<'a> ContentBuilder<'a> {
             size,
             bold: is_bold(&self.theme.fonts.code.weight),
             italic: false,
+            superscript: false,
             font: Font::Code,
             // Without a background of its own, nested code keeps the normal color.
             color: if context.nested {
@@ -528,6 +570,18 @@ impl<'a> ContentBuilder<'a> {
             slide: self.slide,
             kind,
         });
+    }
+}
+
+/// Scales a paragraph's type, tightening the space after it.
+fn shrink(paragraph: &mut Paragraph, factor: f32) {
+    paragraph.size *= factor;
+    paragraph.line *= factor;
+    paragraph.space_after *= factor / 2.0;
+    for run in &mut paragraph.runs {
+        let (Run::Text(_, style) | Run::Break(style)) = run;
+        style.size *= factor;
+        style.color = "accent4";
     }
 }
 

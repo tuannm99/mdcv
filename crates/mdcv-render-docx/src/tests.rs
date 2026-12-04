@@ -355,3 +355,23 @@ fn only_dark_themes_paint_the_page() {
     assert!(xml(&rendered, "word/document.xml").contains("<w:background w:color=\"0B1120\""));
     assert!(xml(&rendered, "word/settings.xml").contains("w:displayBackgroundShape"));
 }
+
+#[test]
+fn footnotes_are_native_with_their_own_relationships() {
+    let rendered =
+        build("a[^n] again[^n]\n\n[^n]: see [x](https://example.com)\n\n[^lost]: kept\n");
+    let document = xml(&rendered, "word/document.xml");
+    assert_eq!(elements(&document, "w:footnoteReference").len(), 1);
+    assert!(paragraphs(&document).contains(&"kept".to_string()));
+    let footnotes = xml(&rendered, "word/footnotes.xml");
+    assert_eq!(elements(&footnotes, "w:footnote").len(), 3);
+    assert_eq!(paragraphs(&footnotes)[0], " see x");
+    assert!(xml(&rendered, "word/_rels/footnotes.xml.rels").contains("https://example.com"));
+    assert!(!xml(&rendered, "word/_rels/document.xml.rels").contains("https://example.com"));
+    assert!(xml(&rendered, "word/_rels/document.xml.rels").contains("footnotes.xml"));
+}
+
+#[test]
+fn documents_without_footnotes_have_no_footnote_part() {
+    assert!(!unzip(&build("a\n").bytes).contains_key("word/footnotes.xml"));
+}

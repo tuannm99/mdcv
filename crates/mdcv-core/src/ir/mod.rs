@@ -65,6 +65,8 @@ pub struct Slide {
     pub span: Span,
     pub metadata: SlideMetadata,
     pub blocks: Vec<BlockNode>,
+    /// Footnotes first referenced on this slide, in number order.
+    pub footnotes: Vec<Footnote>,
     /// Speaker notes. Always empty until a notes directive grammar is defined;
     /// kept as a field now because GUIDE.md §6.1/§6.4 require the IR to be able to
     /// represent speaker notes at all, not because extraction is implemented.
@@ -128,6 +130,15 @@ pub enum Inline {
     Image(ImageRef),
     SoftBreak,
     HardBreak,
+    /// A `[^label]` reference, by the number of its [`Footnote`].
+    FootnoteReference(u32),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Footnote {
+    /// 1-based, in order of first reference through the document.
+    pub number: u32,
+    pub blocks: Vec<BlockNode>,
 }
 
 /// An image reference as written in the source.

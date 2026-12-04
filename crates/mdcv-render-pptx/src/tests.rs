@@ -1098,3 +1098,24 @@ fn dark_themes_swap_the_color_slots() {
     let dk1 = colors.split("<a:dk1>").nth(1).unwrap();
     assert!(dk1.starts_with(r#"<a:srgbClr val="0B1120""#));
 }
+
+#[test]
+fn footnotes_are_superscripted_and_listed_below_the_content() {
+    let rendered = build("# T\n\nbody[^1]\n\n[^1]: note\n");
+    assert!(
+        rendered.diagnostics.is_empty(),
+        "{:?}",
+        rendered.diagnostics
+    );
+    let parts = unzip(&rendered.bytes);
+    let slide = &parts["ppt/slides/slide1.xml"];
+    assert_eq!(paragraph_texts(slide), ["T", "body1", "1. note"]);
+    assert_eq!(slide.matches("baseline=\"30000\"").count(), 1);
+}
+
+#[test]
+fn a_title_only_layout_cannot_hold_footnotes() {
+    let rendered = build_with_layout("# T[^1]\n\n[^1]: note\n", "section-divider");
+    assert_eq!(rendered.diagnostics.len(), 1);
+    assert_eq!(layout_name(&unzip(&rendered.bytes)), "title-content");
+}

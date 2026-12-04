@@ -178,6 +178,15 @@ a {{ color: var(--mdcv-color-accent); }}
   .mdcv-row > .mdcv-region {{ flex: none !important; }}
 }}
 
+.mdcv-footnotes {{
+  margin-top: var(--mdcv-spacing-section);
+  border-top: 1px solid var(--mdcv-color-border);
+  padding-top: 0.5em;
+  font-size: 0.75em;
+}}
+.mdcv-footnote {{ display: flex; gap: 0.5em; }}
+.mdcv-footnote p {{ margin: 0 0 0.3em 0; }}
+
 .mdcv-slide-number {{
   color: var(--mdcv-color-muted);
   font-size: 0.8em;

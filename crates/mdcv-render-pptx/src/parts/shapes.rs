@@ -227,6 +227,9 @@ fn run_properties(theme: &Theme, name: &'static str, style: &RunStyle) -> Elemen
         .attr("sz", font_size(style.size))
         .attr("b", u8::from(style.bold))
         .attr("i", u8::from(style.italic));
+    if style.superscript {
+        properties = properties.attr("baseline", 30_000);
+    }
     // A hyperlink takes the theme's hyperlink color, so no fill is set on it.
     if style.link.is_none() {
         properties = properties.child(scheme_fill(style.color));

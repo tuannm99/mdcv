@@ -301,3 +301,55 @@ fn malformed_directives_report_their_line() {
         assert!(reason.contains(needle), "{markdown:?}: {reason}");
     }
 }
+
+fn text_of(blocks: &[crate::ir::BlockNode]) -> String {
+    blocks
+        .iter()
+        .map(|node| match &node.block {
+            Block::Paragraph(inline) => inline
+                .iter()
+                .filter_map(|i| match i {
+                    Inline::Text(t) => Some(t.as_str()),
+                    _ => None,
+                })
+                .collect(),
+            _ => String::new(),
+        })
+        .collect()
+}
+
+#[test]
+fn footnotes_are_numbered_by_reference_and_follow_their_slide() {
+    let doc =
+        parse("a[^z]\n\n---\n\nb[^y] c[^z]\n\n[^unused]: three\n[^y]: two\n[^z]: one\n").unwrap();
+    let numbers = |i: usize| -> Vec<(u32, String)> {
+        doc.slides[i]
+            .footnotes
+            .iter()
+            .map(|f| (f.number, text_of(&f.blocks)))
+            .collect()
+    };
+    assert_eq!(numbers(0), [(1, "one".to_string())]);
+    assert_eq!(
+        numbers(1),
+        [(2, "two".to_string()), (3, "three".to_string())]
+    );
+    assert_eq!(doc.slides[1].blocks.len(), 1);
+}
+
+#[test]
+fn a_one_word_footnote_is_not_mistaken_for_a_link() {
+    let doc = parse("x[^1]\n\n[^1]: word\n").unwrap();
+    assert_eq!(text_of(&doc.slides[0].footnotes[0].blocks), "word");
+    let Block::Paragraph(inline) = &doc.slides[0].blocks[0].block else {
+        panic!("expected a paragraph");
+    };
+    assert_eq!(inline.last(), Some(&Inline::FootnoteReference(1)));
+}
+
+#[test]
+fn nested_and_undefined_footnotes_lose_nothing() {
+    let doc = parse("> q[^a]\n>\n> [^a]: inside\n\nz[^missing]\n").unwrap();
+    assert_eq!(text_of(&doc.slides[0].footnotes[0].blocks), "inside");
+    assert_eq!(text_of(&doc.slides[0].blocks[1..]), "z[^missing]");
+}

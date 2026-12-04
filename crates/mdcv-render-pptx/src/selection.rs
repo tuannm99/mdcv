@@ -109,6 +109,10 @@ impl<'a> Templates<'a> {
             .map_or(FALLBACK_LAYOUT, String::as_str);
         let problem = match self.all.iter().position(|t| t.name == requested) {
             Some(index) => match assign(self.all[index].layout, &slide.blocks) {
+                // Footnotes need somewhere below the content.
+                Ok(assignment) if !slide.footnotes.is_empty() && assignment.regions.is_empty() => {
+                    LayoutProblem::NoRoomForContent
+                }
                 Ok(assignment) => {
                     return Selected {
                         template: index,

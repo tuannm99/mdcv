@@ -299,7 +299,10 @@ fn has_mermaid(document: &Document) -> bool {
             _ => false,
         })
     }
-    document.slides.iter().any(|slide| within(&slide.blocks))
+    document
+        .slides
+        .iter()
+        .any(|slide| within(&slide.blocks) || slide.footnotes.iter().any(|f| within(&f.blocks)))
 }
 
 /// A per-user directory: a shared temporary directory would let other users plant

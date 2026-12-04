@@ -1,4 +1,4 @@
-use mdcv_core::ir::{Block, BlockNode, ColumnAlignment, MermaidDiagram, TableBlock};
+use mdcv_core::ir::{Block, BlockNode, ColumnAlignment, Footnote, MermaidDiagram, TableBlock};
 
 use crate::error::HtmlResult;
 use crate::escape::escape;
@@ -10,6 +10,22 @@ impl Renderer<'_> {
         for node in blocks {
             out.push_str(&self.render_block(&node.block)?);
         }
+        Ok(out)
+    }
+
+    pub(crate) fn render_footnotes(&mut self, footnotes: &[Footnote]) -> HtmlResult<String> {
+        if footnotes.is_empty() {
+            return Ok(String::new());
+        }
+        let mut out = String::from(r#"<aside class="mdcv-footnotes">"#);
+        for footnote in footnotes {
+            let number = footnote.number;
+            out.push_str(&format!(
+                r#"<div class="mdcv-footnote" id="fn-{number}"><span>{number}.</span><div>{}</div></div>"#,
+                self.render_blocks(&footnote.blocks)?
+            ));
+        }
+        out.push_str("</aside>");
         Ok(out)
     }
 

@@ -32,6 +32,7 @@ fn slide(blocks: Vec<BlockNode>) -> Slide {
             layout: None,
         },
         blocks,
+        footnotes: Vec::new(),
         speaker_notes: Vec::new(),
     }
 }
@@ -493,4 +494,15 @@ fn unusable_regions_are_stacked_with_a_warning() {
     assert_eq!(site.warnings.len(), 1);
     assert!(site.warnings[0].contains("no region 'left'"));
     assert!(site.html.find("<p>a</p>").unwrap() < site.html.find("<p>b</p>").unwrap());
+}
+
+#[test]
+fn footnotes_are_linked_and_shown_on_their_slide() {
+    let html = render_html("a[^n]\n\n[^n]: the note\n", &default_theme());
+    assert!(html.contains(r##"href="#fn-1""##));
+    let aside = html
+        .split(r#"<aside class="mdcv-footnotes">"#)
+        .nth(1)
+        .unwrap();
+    assert!(aside.contains("the note"));
 }

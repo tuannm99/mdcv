@@ -47,7 +47,7 @@ Bổ sung (2026-12-04):
 
 - Ví dụ end-to-end (`examples/technical/`, `GUIDE.md` §22) và `README.md`: xong.
   Phát hiện khi viết: footnote chưa bật nên `[^1]: từ` bị hiểu là link reference và
-  nội dung không hiện ra (chưa sửa).
+  nội dung không hiện ra. Đã sửa bằng cách hỗ trợ footnote.
 
 - Phase 8: đủ 6 theme, mỗi theme có `theme.yaml`, `layouts.yaml`, `README.md`, ảnh
   xem trước HTML. Thêm `extends` cho `layouts.yaml`; theme tối đảo slot màu trong PPTX,

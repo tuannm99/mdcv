@@ -18,6 +18,7 @@ pub struct RunStyle {
     pub size: f32,
     pub bold: bool,
     pub italic: bool,
+    pub superscript: bool,
     pub font: Font,
     /// A theme color slot (`tx1`, `accent4`, ...), so recoloring in PowerPoint works.
     pub color: &'static str,
