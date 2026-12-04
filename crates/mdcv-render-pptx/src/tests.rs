@@ -1190,3 +1190,23 @@ fn speaker_notes_become_notes_pages() {
     assert!(!parts.contains_key("ppt/notesSlides/notesSlide2.xml"));
     assert!(!parts["ppt/slides/slide1.xml"].contains("point"));
 }
+
+#[test]
+fn the_theme_logo_is_one_picture_on_the_master() {
+    let dir = tempfile::tempdir().unwrap();
+    image::RgbImage::new(200, 100)
+        .save(dir.path().join("logo.png"))
+        .unwrap();
+    let mut theme = default_theme();
+    theme.logo = Some(mdcv_theme::Logo {
+        path: dir.path().join("logo.png"),
+        height: 0.5,
+        position: mdcv_theme::LogoPosition::TopRight,
+    });
+    let document = mdcv_core::parse("a\n\n---\n\nb\n").unwrap();
+    let parts = unzip(&render_default(&document, &theme).unwrap().bytes);
+    let master = &parts["ppt/slideMasters/slideMaster1.xml"];
+    assert_eq!(elements(master, "a:blip").len(), 1);
+    assert!(parts["ppt/slideMasters/_rels/slideMaster1.xml.rels"].contains("../media/"));
+    assert!(!parts["ppt/slides/slide1.xml"].contains("a:blip"));
+}

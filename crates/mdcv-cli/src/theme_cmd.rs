@@ -86,6 +86,14 @@ fn inspect(directories: &[std::path::PathBuf], name: &str) -> Result<(), String>
             font.family,
             font.fallback.join(", ")
         );
+        for file in &font.files {
+            println!(
+                "    {} {}: {}",
+                file.weight,
+                file.style,
+                file.path.display()
+            );
+        }
     }
     println!("typography (points):");
     let typography = &theme.typography;
@@ -107,6 +115,9 @@ fn inspect(directories: &[std::path::PathBuf], name: &str) -> Result<(), String>
         theme.slide.width, theme.slide.height, theme.slide.padding
     );
     println!("page numbers: {}", theme.page_number.enabled);
+    if let Some(logo) = &theme.logo {
+        println!("logo: {} ({} in high)", logo.path.display(), logo.height);
+    }
     let (layouts, _) = themes::layouts(directories, name, &theme)?;
     println!("layouts:");
     let mut names: Vec<&str> = layouts.names().collect();

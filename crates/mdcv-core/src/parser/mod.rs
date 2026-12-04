@@ -45,12 +45,34 @@ impl IdGen {
     }
 }
 
+/// The parser and every renderer recurse once per level, so nesting is bounded.
+const MAX_DEPTH: usize = 100;
+
+fn check_depth(events: &[(Event, Range<usize>)]) -> ParseResult<()> {
+    let mut depth = 0usize;
+    for (event, span) in events {
+        match event {
+            Event::Start(_) => depth += 1,
+            Event::End(_) => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if depth > MAX_DEPTH {
+            return Err(ParseError::TooDeep {
+                limit: MAX_DEPTH,
+                span: span.clone(),
+            });
+        }
+    }
+    Ok(())
+}
+
 /// Parse Markdown source into a renderer-independent [`Document`].
 pub fn parse(source: &str) -> ParseResult<Document> {
     let scanned = directives::scan(source)?;
     let mut events: Vec<_> = CmarkParser::new_ext(&scanned.source, cmark_options())
         .into_offset_iter()
         .collect();
+    check_depth(&events)?;
     let mut ids = IdGen {
         footnotes: Footnotes::number(&mut events),
         ..IdGen::default()

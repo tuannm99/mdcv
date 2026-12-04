@@ -544,3 +544,40 @@ fn notes_are_hidden_and_page_settings_repeat_on_slides() {
     assert!(html.contains(r#"<aside class="mdcv-notes"><p>secret</p></aside>"#));
     assert!(html.contains(".mdcv-notes { display: none; }"));
 }
+
+#[test]
+fn theme_fonts_and_logo_are_embedded_or_copied() {
+    let dir = TempDir::new().unwrap();
+    write_test_png(dir.path(), "logo.png");
+    std::fs::write(dir.path().join("a b.woff2"), "wOF2").unwrap();
+    let mut theme = default_theme();
+    theme.fonts.body.files = vec![mdcv_theme::FontFile {
+        path: dir.path().join("a b.woff2"),
+        weight: "400".to_string(),
+        style: "normal".to_string(),
+    }];
+    theme.logo = Some(mdcv_theme::Logo {
+        path: dir.path().join("logo.png"),
+        height: 0.5,
+        position: mdcv_theme::LogoPosition::BottomLeft,
+    });
+    let doc = mdcv_core::parse("a\n").unwrap();
+    for mode in [OutputMode::Standalone, OutputMode::AssetBased] {
+        let ctx = RenderContext {
+            markdown_dir: dir.path(),
+            asset_dirs: &[],
+            output_mode: mode,
+            mermaid_renderer: None,
+            layouts: None,
+        };
+        let site = render(&doc, &theme, &mut AssetRegistry::new(), &ctx).unwrap();
+        if mode == OutputMode::Standalone {
+            assert!(site.html.contains("url(\"data:font/woff2;base64,"));
+            assert!(site.html.contains("bottom: 10px; left:"));
+        } else {
+            let paths: Vec<&str> = site.files.iter().map(|f| f.path.as_str()).collect();
+            assert!(paths.contains(&"assets/fonts/font-1.woff2"), "{paths:?}");
+            assert!(paths.contains(&"assets/images/logo.png"), "{paths:?}");
+        }
+    }
+}

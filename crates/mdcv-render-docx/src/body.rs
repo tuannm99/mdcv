@@ -11,6 +11,7 @@ use mdcv_ooxml::media::{Crop, Graphic, MediaId, MediaStore, Mermaid};
 use mdcv_ooxml::package::{Relationships, HYPERLINK_REL, IMAGE_REL};
 use mdcv_ooxml::uri::external_uri;
 use mdcv_ooxml::xml::Element;
+use mdcv_theme::Logo;
 use mdcv_theme::Theme;
 
 use crate::diagnostics::Diagnostic;
@@ -231,6 +232,45 @@ impl<'a> BodyBuilder<'a> {
                 .children(content),
         );
         Ok(())
+    }
+
+    /// The theme's logo as a paragraph for the header or footer, with the
+    /// relationships of that part.
+    pub fn logo(&mut self, logo: &Logo) -> DocxResult<(Element, Part)> {
+        let graphic = self
+            .media
+            .logo(&logo.path)
+            .map_err(|e| DocxError::media(0, e))?;
+        let body = std::mem::take(&mut self.part);
+        let raster = self.media_rel(graphic.raster);
+        let svg = graphic.svg.map(|id| self.media_rel(id));
+        let part = std::mem::replace(&mut self.part, body);
+        let height = logo.height * 72.0;
+        let width = height * graphic.width / graphic.height.max(f32::MIN_POSITIVE);
+        let emu = |points: f32| ((points * EMU_PER_POINT).round() as i64).max(1);
+        self.pictures += 1;
+        let run = drawing::run(&Picture {
+            id: self.pictures,
+            raster_rel: &raster,
+            svg_rel: svg.as_deref(),
+            alt: "Logo",
+            crop: Crop::default(),
+            width: emu(width),
+            height: emu(height),
+        });
+        let align = if logo.position.is_left() {
+            "left"
+        } else {
+            "right"
+        };
+        let line = paragraph(
+            ParagraphSpec {
+                centered: Some(align),
+                ..ParagraphSpec::default()
+            },
+            vec![run],
+        );
+        Ok((line, part))
     }
 
     pub fn page_break(&mut self) {

@@ -2,16 +2,17 @@
 
 use mdcv_core::ir::Document;
 use mdcv_layout::LayoutSet;
-use mdcv_theme::Theme;
+use mdcv_theme::{Logo, Theme};
 
 use crate::content::{ContentBuilder, Sources};
 use crate::diagnostics::Diagnostic;
 use crate::error::{PptxError, PptxResult};
+use crate::model::Picture;
 use crate::parts::{self, extras::PageSettings};
-use crate::placement::place;
+use crate::placement::{place, Frame};
 use crate::selection::{RenderOptions, Templates};
-use mdcv_ooxml::media::MediaStore;
-use mdcv_ooxml::package::{Package, Relationships};
+use mdcv_ooxml::media::{Crop, MediaStore};
+use mdcv_ooxml::package::{Package, Relationships, IMAGE_REL};
 use mdcv_ooxml::units::slide_side_emu;
 use mdcv_ooxml::{doc_props, theme as drawing_theme};
 
@@ -43,6 +44,52 @@ macro_rules! content_type {
 
 const CORE_PROPS_REL: &str =
     "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
+
+/// Space between the logo and the slide's edge, in points.
+const LOGO_MARGIN: f32 = 7.2;
+
+fn logo_picture(
+    theme: &Theme,
+    logo: &Logo,
+    media: &mut MediaStore,
+    rels: &mut Relationships,
+) -> PptxResult<(Picture, Frame)> {
+    let graphic = media.logo(&logo.path).map_err(|e| PptxError::media(0, e))?;
+    let mut embed = |id| rels.add(IMAGE_REL, format!("../media/{}", media.get(id).file));
+    let raster_rel = embed(graphic.raster);
+    let svg_rel = graphic.svg.map(&mut embed);
+    let height = logo.height * 72.0;
+    let width = height * graphic.width / graphic.height.max(f32::MIN_POSITIVE);
+    let padding = theme.slide.padding * 72.0;
+    let x = if logo.position.is_left() {
+        padding
+    } else {
+        theme.slide.width * 72.0 - padding - width
+    };
+    let y = if logo.position.is_top() {
+        LOGO_MARGIN
+    } else {
+        theme.slide.height * 72.0 - LOGO_MARGIN - height
+    };
+    let picture = Picture {
+        raster_rel,
+        svg_rel,
+        alt: "Logo".to_string(),
+        width,
+        height,
+        max_enlarge: None,
+        width_share: 1.0,
+        align: None,
+        crop: Crop::default(),
+    };
+    let frame = Frame {
+        x,
+        y,
+        width,
+        height,
+    };
+    Ok((picture, frame))
+}
 
 /// `layouts` should have been validated against `theme.slide`'s dimensions.
 pub fn render(
@@ -113,10 +160,22 @@ pub fn render(
         })
         .collect();
     master_rels.add(rel_type!("theme"), "../theme/theme1.xml");
+    let mut media = MediaStore::default();
+    let logo = theme
+        .logo
+        .as_ref()
+        .map(|logo| logo_picture(theme, logo, &mut media, &mut master_rels))
+        .transpose()?;
     package.add_xml(
         "ppt/slideMasters/slideMaster1.xml",
         content_type!("presentationml.slideMaster"),
-        &parts::slide::slide_master(theme, templates.fallback(), &layout_rels, page),
+        &parts::slide::slide_master(
+            theme,
+            templates.fallback(),
+            &layout_rels,
+            page,
+            logo.as_ref().map(|(picture, frame)| (picture, *frame)),
+        ),
         master_rels,
     )?;
 
@@ -160,7 +219,6 @@ pub fn render(
         asset_dirs: &options.asset_dirs,
         mermaid: options.mermaid.as_ref(),
     };
-    let mut media = MediaStore::default();
     let mut diagnostics: Vec<Diagnostic> = options
         .slide_layouts
         .keys()

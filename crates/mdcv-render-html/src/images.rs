@@ -12,7 +12,7 @@ use crate::escape::escape;
 use crate::options::{OutputFile, OutputMode};
 use crate::renderer::Renderer;
 
-fn mime_type(format: ImageFormat) -> &'static str {
+pub(crate) fn mime_type(format: ImageFormat) -> &'static str {
     match format {
         ImageFormat::Png => "image/png",
         ImageFormat::Jpeg => "image/jpeg",

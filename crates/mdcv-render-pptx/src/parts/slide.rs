@@ -8,13 +8,15 @@ use super::presentation::FIRST_LAYOUT_ID;
 use super::shapes::{font_size, scheme_fill, slide_title, text_box, title_template, TextBox};
 use super::{graphics, pml_root, srgb};
 use crate::content::is_bold;
-use crate::model::{Segment, SlideContent};
-use crate::placement::Placement;
+use crate::model::{Picture, Segment, SlideContent};
+use crate::placement::{Frame, Placement};
 use crate::selection::Template;
 use mdcv_ooxml::xml::Element;
 
 /// Shape id 1 belongs to the shape tree itself.
 const FIRST_SHAPE_ID: usize = 2;
+/// Clear of the title and the bottom strip on the master.
+const LOGO_ID: usize = 10;
 
 /// The mandatory root group of a shape tree. Shape id 1 is taken by the group, so
 /// shapes added later must start at 2.
@@ -40,12 +42,15 @@ pub fn slide_master(
     fallback: &Template,
     layout_rels: &[String],
     page: PageSettings,
+    logo: Option<(&Picture, Frame)>,
 ) -> Element {
     let mut tree = empty_shape_tree();
     if let Some(region) = fallback.title {
         tree = tree.child(title_template(FIRST_SHAPE_ID, region));
     }
     tree = tree.children(extras::strip(theme, page, FIRST_SHAPE_ID + 1, None));
+    // Layouts and slides show the master's shapes, so one picture covers them all.
+    tree = tree.children(logo.map(|(picture, frame)| graphics::picture(LOGO_ID, picture, frame)));
 
     let [bg1, tx1, bg2, tx2] = if slots_are_swapped(theme) {
         ["dk1", "lt1", "dk2", "lt2"]

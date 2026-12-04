@@ -196,6 +196,18 @@ fn execute(args: &BuildArgs, dry_run: bool) -> Result<usize, String> {
         warnings: Cell::new(0),
     };
     job.detail(format!("theme: {}", job.theme.name));
+    if args.to != Format::Html {
+        let fonts = &job.theme.fonts;
+        for font in [&fonts.heading, &fonts.body, &fonts.code] {
+            if !font.files.is_empty() {
+                job.warn(format!(
+                    "the theme's files for font '{}' are not embedded in {}; it must be installed where the file is opened",
+                    font.family,
+                    args.to.extension()
+                ));
+            }
+        }
+    }
     job.detail(format!("slides: {}", job.document.slides.len()));
     if has_mermaid(&job.document) && !args.no_mermaid {
         match job.backend().version() {
@@ -211,8 +223,26 @@ fn execute(args: &BuildArgs, dry_run: bool) -> Result<usize, String> {
     Ok(job.warnings.get())
 }
 
+/// Far beyond any hand-written document.
+const MAX_SOURCE_BYTES: u64 = 10 * 1024 * 1024;
+
 pub fn read_source(input: &Path) -> Result<String, String> {
-    std::fs::read_to_string(input).map_err(|e| format!("could not read '{}': {e}", input.display()))
+    let failed = |e: std::io::Error| format!("could not read '{}': {e}", input.display());
+    let file = std::fs::File::open(input).map_err(failed)?;
+    let mut source = String::new();
+    // Limited while reading: a device or pipe has no length to check beforehand.
+    std::io::Read::read_to_string(
+        &mut std::io::Read::take(file, MAX_SOURCE_BYTES + 1),
+        &mut source,
+    )
+    .map_err(failed)?;
+    if source.len() as u64 > MAX_SOURCE_BYTES {
+        return Err(format!(
+            "'{}' is larger than the 10 MiB limit for Markdown files",
+            input.display()
+        ));
+    }
+    Ok(source)
 }
 
 /// Rejects options that the chosen format would silently ignore.

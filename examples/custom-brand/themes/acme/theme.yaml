@@ -1,0 +1,16 @@
+name: acme
+extends: default
+
+colors:
+  primary: "#0F766E"
+  accent: "#B45309"
+  text: "#134E4A"
+  muted: "#4B6B68"
+
+assets:
+  logo: assets/logo.svg
+
+elements:
+  logo:
+    position: top-right
+    height: 0.35

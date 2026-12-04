@@ -66,10 +66,14 @@ impl Merge for ColorsPartial {
 
 impl Merge for FontSpecPartial {
     fn merge(base: Self, over: Self) -> Self {
+        // Files belong to their family: a child naming another family drops them.
+        let renamed = over.family.is_some() && over.family != base.family;
+        let inherited = base.files.filter(|_| !renamed);
         FontSpecPartial {
             family: merge_opt_leaf(base.family, over.family),
             fallback: merge_opt_leaf(base.fallback, over.fallback),
             weight: merge_opt_leaf(base.weight, over.weight),
+            files: merge_opt_leaf(inherited, over.files),
         }
     }
 }

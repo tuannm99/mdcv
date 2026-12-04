@@ -4,6 +4,8 @@
 //! chain — there is no public way to construct one with missing data, which is the
 //! point: by the time a renderer sees a [`Theme`], validation has already happened.
 
+use std::path::PathBuf;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Theme {
     pub name: String,
@@ -16,6 +18,7 @@ pub struct Theme {
     pub elements: serde_norway::Mapping,
     /// `elements.page_number`.
     pub page_number: PageNumber,
+    pub logo: Option<Logo>,
     pub assets: serde_norway::Mapping,
 }
 
@@ -51,6 +54,43 @@ pub struct FontSpec {
     pub family: String,
     pub fallback: Vec<String>,
     pub weight: String,
+    pub files: Vec<FontFile>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FontFile {
+    pub path: PathBuf,
+    /// A CSS font weight.
+    pub weight: String,
+    /// `normal` or `italic`.
+    pub style: String,
+}
+
+/// `assets.logo`, shown on every slide or page.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Logo {
+    pub path: PathBuf,
+    /// Inches; the width follows the image.
+    pub height: f32,
+    pub position: LogoPosition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogoPosition {
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+impl LogoPosition {
+    pub fn is_top(self) -> bool {
+        matches!(self, Self::TopLeft | Self::TopRight)
+    }
+
+    pub fn is_left(self) -> bool {
+        matches!(self, Self::TopLeft | Self::BottomLeft)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

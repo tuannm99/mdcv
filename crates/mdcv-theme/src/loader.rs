@@ -67,11 +67,66 @@ impl ThemeSource for FsThemeSource {
             path: path.display().to_string(),
             source,
         })?;
-        serde_norway::from_str(&text).map_err(|source| ThemeError::InvalidYaml {
+        let mut file = serde_norway::from_str(&text).map_err(|source| ThemeError::InvalidYaml {
             path: path.display().to_string(),
             source,
-        })
+        })?;
+        locate_files(&mut file, name, path.parent().unwrap_or(Path::new(".")))?;
+        Ok(file)
     }
+}
+
+/// Largest font or logo file a theme may ship.
+const MAX_ASSET_BYTES: u64 = 10 * 1024 * 1024;
+
+/// Turns the file paths of one `theme.yaml` into absolute ones, which survive
+/// inheritance. They must stay inside the theme's directory.
+fn locate_files(file: &mut ThemeFile, theme: &str, directory: &Path) -> ThemeResult<()> {
+    let locate = |field: &str, path: &str| -> ThemeResult<String> {
+        let invalid = |reason: &str| ThemeError::InvalidValue {
+            name: theme.to_string(),
+            field: field.to_string(),
+            value: path.to_string(),
+            reason: reason.to_string(),
+        };
+        let root = directory
+            .canonicalize()
+            .map_err(|_| invalid("the theme directory cannot be read"))?;
+        let found = root
+            .join(path)
+            .canonicalize()
+            .map_err(|_| invalid("file not found"))?;
+        if !found.starts_with(&root) {
+            return Err(invalid("the file must be inside the theme directory"));
+        }
+        let metadata = found
+            .metadata()
+            .map_err(|_| invalid("file cannot be read"))?;
+        if !metadata.is_file() || metadata.len() > MAX_ASSET_BYTES {
+            return Err(invalid("expected a file of at most 10 MiB"));
+        }
+        Ok(found.display().to_string())
+    };
+    if let Some(fonts) = &mut file.fonts {
+        for font in [&mut fonts.heading, &mut fonts.body, &mut fonts.code]
+            .into_iter()
+            .flatten()
+        {
+            for entry in font.files.iter_mut().flatten() {
+                entry.path = locate("fonts.files", &entry.path)?;
+            }
+        }
+    }
+    if let Some(logo) = file
+        .assets
+        .as_mut()
+        .and_then(|assets| assets.get_mut("logo"))
+    {
+        if let Some(path) = logo.as_str() {
+            *logo = locate("assets.logo", path)?.into();
+        }
+    }
+    Ok(())
 }
 
 /// An in-memory [`ThemeSource`] for tests: a fixed name-to-file map, no filesystem

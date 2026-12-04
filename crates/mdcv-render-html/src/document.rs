@@ -56,7 +56,8 @@ pub fn render(
         ));
     }
 
-    let mut stylesheet = css::generate(theme);
+    let mut stylesheet = renderer.branding_css(theme)?;
+    stylesheet.push_str(&css::generate(theme));
     stylesheet.push('\n');
     stylesheet.push_str(&highlighter.theme_css());
     // After the highlighter's rules, which set their own background.

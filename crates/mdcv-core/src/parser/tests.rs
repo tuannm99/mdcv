@@ -411,3 +411,17 @@ fn page_settings_come_from_frontmatter() {
         ));
     }
 }
+
+#[test]
+fn deep_nesting_is_an_error_instead_of_a_stack_overflow() {
+    for source in [
+        "> ".repeat(100_000) + "a",
+        "*a ".repeat(5_000) + &"a*".repeat(5_000),
+    ] {
+        assert!(matches!(
+            parse(&source),
+            Err(crate::ParseError::TooDeep { .. })
+        ));
+    }
+    assert!(parse(&("> ".repeat(50) + "a")).is_ok());
+}
