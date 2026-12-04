@@ -20,6 +20,23 @@ mà không review).
 | 8 | Các theme có sẵn (default, corporate, minimal, dark, editorial, startup), mỗi theme kèm `theme.yaml` + `layouts.yaml` + README + preview, không chứa branding bên thứ ba nào | §3/§4 quyết định |
 | 9 | `mdcv-cli` (clap v4 derive), bộ tài liệu đầy đủ (§18), benchmark, pipeline visual regression (LibreOffice headless → PDF → ảnh), chuẩn bị release | tất cả phase trước |
 
+### Điều chỉnh thứ tự (2026-12-02)
+
+Làm `mdcv-cli` **bản cơ bản** (lệnh `build`) và cú pháp gán nội dung vào region
+**trước Phase 8**. Lý do: 5 trong 12 layout chưa dùng được vì thiếu cú pháp này, nên
+làm theme trước dễ phải sửa lại; và không có CLI thì khó xem trước theme. Phần còn lại
+của Phase 9 giữ nguyên vị trí.
+
+| Việc kéo lên | Trạng thái |
+|---|---|
+| CLI cơ bản ([docs/cli.md](docs/cli.md)) | Code + test xong |
+| Cú pháp region/layout trong Markdown (cần ADR) | Chưa làm |
+
+Sửa lỗi kèm theo (2026-12-04): HTML renderer làm inline code không đọc được với theme
+`default` (chữ trùng màu nền), và nền trắng của bộ tô màu cú pháp đè lên nền code của
+theme. Cách chọn màu chữ code giờ nằm ở `mdcv-theme` (`Colors::code_foreground`), dùng
+chung cho HTML và PPTX; nền tối dùng bộ màu `base16-ocean.dark`.
+
 ## Checkpoint báo cáo (mỗi phase, theo GUIDE §20)
 
 - Đã triển khai gì, file nào bị đụng tới.
