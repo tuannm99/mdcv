@@ -74,6 +74,11 @@ Bổ sung (2026-12-04):
   Sửa thêm: GIF thành khung tĩnh trong PPTX/DOCX; HTML không xuất link chạy được script.
   **Còn lại:** kiểm tra thủ công bằng PowerPoint/Word, duyệt ADR-0008, phát hành.
 
+- Đợt bổ sung (2026-12-05): tô màu code trong PPTX/DOCX, sơ đồ theo màu theme, màu nền
+  slide và callout, viền/đổ bóng/ảnh nền, file cấu hình và ảnh `https`,
+  `--split-overflow`, nhúng TTF vào DOCX. ADR-0009 đến ADR-0011 **chờ duyệt**.
+  **Còn lại:** kiểm tra bằng Microsoft Office, duyệt ADR-0008–0011, phát hành.
+
 ## Checkpoint báo cáo (mỗi phase, theo GUIDE §20)
 
 - Đã triển khai gì, file nào bị đụng tới.

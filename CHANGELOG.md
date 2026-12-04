@@ -7,7 +7,10 @@
 - Output HTML, PPTX và DOCX; text, bảng sửa được trong Office; code được tô màu.
 - Theme YAML có kế thừa; sáu theme nhúng sẵn; font và logo riêng.
 - 12 layout; Mermaid qua `mmdc` có cache.
-- CLI: `build`, `validate`, `inspect`, `theme`, `version`.
+- CLI: `build`, `validate`, `inspect`, `theme`, `version`; file cấu hình `--config`.
+- Màu nền theo slide, callout, `::: image`, ghi chú, header, footer, số slide.
+- Theme: viền, đổ bóng, ảnh nền; sơ đồ theo màu theme; nhúng TTF vào DOCX.
+- Tuỳ chọn `--split-overflow` và `--allow-remote-images`.
 
 Chưa được xác nhận bằng Microsoft PowerPoint và Word cho phần lớn tính năng; xem
 `docs/release-checklist.md`.
