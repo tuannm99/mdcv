@@ -7,7 +7,7 @@ impl Colors {
     /// reads better there. A theme may set `code_background` equal to `text`, as
     /// `default` does.
     pub fn code_foreground(&self) -> CodeForeground {
-        let on_code = |hex: &str| contrast(&self.code_background, hex);
+        let on_code = |hex: &str| contrast_ratio(&self.code_background, hex);
         if on_code(&self.text) >= on_code(&self.background) {
             CodeForeground::Text
         } else {
@@ -17,7 +17,12 @@ impl Colors {
 
     /// Whether light text reads better than dark text on `code_background`.
     pub fn code_background_is_dark(&self) -> bool {
-        contrast(&self.code_background, "#FFFFFF") > contrast(&self.code_background, "#000000")
+        is_dark(&self.code_background)
+    }
+
+    /// Whether this is a dark theme: light text reads better on `background`.
+    pub fn background_is_dark(&self) -> bool {
+        is_dark(&self.background)
     }
 }
 
@@ -27,8 +32,12 @@ pub enum CodeForeground {
     Background,
 }
 
+fn is_dark(color: &str) -> bool {
+    contrast_ratio(color, "#FFFFFF") > contrast_ratio(color, "#000000")
+}
+
 /// WCAG contrast ratio of two validated `#RRGGBB[AA]` colors; alpha is ignored.
-fn contrast(a: &str, b: &str) -> f32 {
+pub fn contrast_ratio(a: &str, b: &str) -> f32 {
     let (a, b) = (luminance(a), luminance(b));
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }

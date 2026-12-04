@@ -1,0 +1,33 @@
+name: editorial
+extends: default
+
+colors:
+  primary: "#7C2D12"
+  secondary: "#57534E"
+  background: "#FBF8F3"
+  surface: "#F2ECE1"
+  text: "#292524"
+  muted: "#78716C"
+  accent: "#9A3412"
+  border: "#E0D6C4"
+  code_background: "#292524"
+
+fonts:
+  heading:
+    family: "Georgia"
+    fallback: ["Times New Roman", "serif"]
+    weight: bold
+  body:
+    family: "Georgia"
+    fallback: ["Times New Roman", "serif"]
+    weight: normal
+  code:
+    family: "Consolas"
+    fallback: ["Courier New", "monospace"]
+    weight: normal
+
+slide:
+  width: 13.333
+  height: 7.5
+  padding: 0.6
+  background: "#FBF8F3"

@@ -4,6 +4,18 @@ pub enum LayoutError {
     #[error("layout set '{name}' not found (looked in: {searched})")]
     NotFound { name: String, searched: String },
 
+    #[error(
+        "layout set '{child}' extends '{parent}', which was not found (looked in: {searched})"
+    )]
+    ParentNotFound {
+        child: String,
+        parent: String,
+        searched: String,
+    },
+
+    #[error("layout sets extend each other in a cycle: {chain}")]
+    InheritanceCycle { chain: String },
+
     #[error("failed to read layout file '{path}': {source}")]
     Io {
         path: String,

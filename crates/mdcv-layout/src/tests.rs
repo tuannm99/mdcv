@@ -33,6 +33,7 @@ fn region(name: &str, x: f32, y: f32, width: f32, height: f32) -> RegionDef {
 
 fn single_layout_file(name: &str, regions: Vec<RegionDef>) -> LayoutsFile {
     LayoutsFile {
+        extends: None,
         layouts: [(name.to_string(), LayoutDef { regions })]
             .into_iter()
             .collect(),
@@ -236,4 +237,57 @@ fn fit_content_respects_end_alignment() {
     // Same 1:1-in-4x2 Contain fit (2x2), but pinned to the right edge: x = 4-2 = 2.
     let fit = fit_content(region, 1.0, FitMode::Contain);
     assert_eq!(fit.x, 2.0);
+}
+
+fn layouts_file(yaml: &str) -> crate::schema::LayoutsFile {
+    serde_norway::from_str(yaml).unwrap()
+}
+
+const REGION: &str = "regions:\n      - {name: a, x: 0, y: 0, width: 1, height: 1}\n";
+
+#[test]
+fn a_layout_set_inherits_and_replaces_whole_layouts() {
+    let source = crate::MemoryLayoutSource::new()
+        .with(
+            "base",
+            layouts_file(&format!("layouts:\n  one:\n    {REGION}  two:\n    {REGION}")),
+        )
+        .with("middle", layouts_file("extends: base\n"))
+        .with(
+            "child",
+            layouts_file(
+                "extends: middle\nlayouts:\n  two:\n    regions:\n      - {name: b, x: 1, y: 1, width: 1, height: 1}\n",
+            ),
+        );
+    let bounds = crate::SlideBounds {
+        width: 10.0,
+        height: 7.0,
+    };
+    let (set, _) = crate::load_layouts(&source, "child", bounds).unwrap();
+    assert!(set.get("one").unwrap().region("a").is_some());
+    assert!(set.get("two").unwrap().region("b").is_some());
+    assert!(set.get("two").unwrap().region("a").is_none());
+}
+
+#[test]
+fn broken_layout_inheritance_is_an_error() {
+    let source = crate::MemoryLayoutSource::new()
+        .with("a", layouts_file("extends: b\n"))
+        .with("b", layouts_file("extends: a\n"))
+        .with("orphan", layouts_file("extends: gone\n"));
+    let load = |name| {
+        let bounds = crate::SlideBounds {
+            width: 10.0,
+            height: 7.0,
+        };
+        crate::load_layouts(&source, name, bounds).unwrap_err()
+    };
+    assert!(matches!(
+        load("a"),
+        crate::LayoutError::InheritanceCycle { .. }
+    ));
+    assert!(matches!(
+        load("orphan"),
+        crate::LayoutError::ParentNotFound { .. }
+    ));
 }

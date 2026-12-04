@@ -1,0 +1,31 @@
+# Layouts not listed here are those of `default`.
+extends: default
+layouts:
+  title:
+    regions:
+      - name: title
+        x: 0.8
+        y: 2.0
+        width: 11.7
+        height: 2.0
+        align:
+          horizontal: center
+          vertical: center
+      - name: subtitle
+        x: 1.6
+        y: 4.3
+        width: 10.1
+        height: 1.0
+        align:
+          horizontal: center
+          vertical: center
+  section-divider:
+    regions:
+      - name: title
+        x: 0.8
+        y: 2.2
+        width: 11.7
+        height: 3.0
+        align:
+          horizontal: center
+          vertical: center

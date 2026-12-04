@@ -157,3 +157,33 @@ fn code_text_contrasts_with_the_code_background() {
     assert!(!colors.code_background_is_dark());
     assert_eq!(colors.code_foreground(), crate::CodeForeground::Text);
 }
+
+#[test]
+fn built_in_themes_have_readable_text() {
+    let source = FsThemeSource::new(vec![repo_themes_dir()]);
+    for name in [
+        "default",
+        "corporate",
+        "minimal",
+        "dark",
+        "editorial",
+        "startup",
+    ] {
+        let theme = load_theme(&source, name).unwrap();
+        let colors = &theme.colors;
+        assert_eq!(theme.slide.background, colors.background, "{name}");
+        for color in [&colors.text, &colors.primary, &colors.secondary] {
+            let ratio = crate::contrast_ratio(color, &colors.background);
+            assert!(ratio >= 4.5, "{name}: {color} is {ratio:.1}:1");
+        }
+        let code = match colors.code_foreground() {
+            crate::CodeForeground::Text => &colors.text,
+            crate::CodeForeground::Background => &colors.background,
+        };
+        assert!(
+            crate::contrast_ratio(code, &colors.code_background) >= 4.5,
+            "{name}"
+        );
+        assert_eq!(colors.background_is_dark(), name == "dark", "{name}");
+    }
+}

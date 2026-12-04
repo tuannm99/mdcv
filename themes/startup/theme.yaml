@@ -1,0 +1,45 @@
+name: startup
+extends: default
+
+colors:
+  primary: "#6D28D9"
+  secondary: "#475569"
+  background: "#FFFFFF"
+  surface: "#F5F3FF"
+  text: "#1E1B4B"
+  muted: "#6B7280"
+  accent: "#DB2777"
+  border: "#DDD6FE"
+  code_background: "#1E1B4B"
+
+fonts:
+  heading:
+    family: "Trebuchet MS"
+    fallback: ["Helvetica", "sans-serif"]
+    weight: bold
+  body:
+    family: "Trebuchet MS"
+    fallback: ["Helvetica", "sans-serif"]
+    weight: normal
+  code:
+    family: "Consolas"
+    fallback: ["Courier New", "monospace"]
+    weight: normal
+
+typography:
+  h1:
+    size: 40
+    weight: bold
+    line_height: 1.15
+  h2:
+    size: 30
+    weight: bold
+    line_height: 1.25
+  h3:
+    size: 22
+    weight: semibold
+    line_height: 1.4
+  body:
+    size: 20
+    weight: normal
+    line_height: 1.45

@@ -3,6 +3,7 @@
 
 use mdcv_theme::{CodeForeground, Theme, TypeStyle};
 
+use mdcv_ooxml::theme::slots_are_swapped;
 use mdcv_ooxml::xml::Element;
 
 use crate::page::{Scale, HANGING, LIST_INDENT, QUOTE_INDENT};
@@ -295,12 +296,18 @@ pub fn styles(theme: &Theme) -> Element {
     )
 }
 
-pub fn settings() -> Element {
+pub fn settings(theme: &Theme) -> Element {
+    let dark = slots_are_swapped(theme);
+    let [bg1, t1, bg2, t2] = if dark {
+        ["dark1", "light1", "dark2", "light2"]
+    } else {
+        ["light1", "dark1", "light2", "dark2"]
+    };
     let mapping = [
-        ("w:bg1", "light1"),
-        ("w:t1", "dark1"),
-        ("w:bg2", "light2"),
-        ("w:t2", "dark2"),
+        ("w:bg1", bg1),
+        ("w:t1", t1),
+        ("w:bg2", bg2),
+        ("w:t2", t2),
         ("w:accent1", "accent1"),
         ("w:accent2", "accent2"),
         ("w:accent3", "accent3"),
@@ -314,9 +321,12 @@ pub fn settings() -> Element {
     .fold(Element::new("w:clrSchemeMapping"), |element, (k, v)| {
         element.attr(k, v)
     });
-    Element::new("w:settings")
-        .attr("xmlns:w", NS_W)
-        .child(value("w:defaultTabStop", LIST_INDENT))
+    let mut root = Element::new("w:settings").attr("xmlns:w", NS_W);
+    if dark {
+        // Word paints the page background only when asked to.
+        root = root.child(Element::new("w:displayBackgroundShape"));
+    }
+    root.child(value("w:defaultTabStop", LIST_INDENT))
         .child(value("w:characterSpacingControl", "doNotCompress"))
         .child(
             // Without this Word opens the file in compatibility mode.

@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 
 use mdcv_assets::AssetRegistry;
 use mdcv_core::ir::{Block, BlockNode, Document};
-use mdcv_diagram::{DiagramCache, DiagramError, DiagramOptions, DiagramRenderer, MmdcBackend};
+use mdcv_diagram::{
+    DiagramCache, DiagramError, DiagramOptions, DiagramRenderer, MermaidTheme, MmdcBackend,
+};
 use mdcv_layout::{LayoutSet, LayoutWarning};
 use mdcv_render_docx::DocxError;
 use mdcv_render_html::mermaid::{DiagramPrerenderer, MermaidPrerenderer};
@@ -71,11 +73,23 @@ impl Job<'_> {
         Ok(layouts)
     }
 
+    /// Dark themes need Mermaid's dark colors to be readable.
+    fn diagram_options(&self) -> DiagramOptions {
+        DiagramOptions {
+            theme: self
+                .theme
+                .colors
+                .background_is_dark()
+                .then_some(MermaidTheme::Dark),
+            ..DiagramOptions::default()
+        }
+    }
+
     fn mermaid<'b>(&self, backend: &'b MmdcBackend) -> Option<Mermaid<'b>> {
         (!self.args.no_mermaid).then(|| Mermaid {
             renderer: backend,
             cache_dir: cache_dir(),
-            options: DiagramOptions::default(),
+            options: self.diagram_options(),
         })
     }
 
@@ -161,9 +175,10 @@ fn html(job: &Job) -> Result<(), String> {
     if has_mermaid(&job.document) && !args.no_mermaid {
         match backend.version() {
             Ok(_) => {
-                prerenderer = Some(DiagramPrerenderer::new(
+                prerenderer = Some(DiagramPrerenderer::with_options(
                     &backend,
                     DiagramCache::new(cache_dir()),
+                    job.diagram_options(),
                 ));
             }
             // An executable the user named must work.

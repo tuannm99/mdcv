@@ -344,3 +344,14 @@ fn unreadable_image_is_an_error() {
         Err(DocxError::Asset { slide: 1, .. })
     ));
 }
+
+#[test]
+fn only_dark_themes_paint_the_page() {
+    assert!(!body("a\n").contains("w:background"));
+    let themes = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../themes");
+    let dark = load_theme(&FsThemeSource::new(vec![themes]), "dark").unwrap();
+    let document = mdcv_core::parse("a\n").unwrap();
+    let rendered = render(&document, &dark, &RenderOptions::default()).unwrap();
+    assert!(xml(&rendered, "word/document.xml").contains("<w:background w:color=\"0B1120\""));
+    assert!(xml(&rendered, "word/settings.xml").contains("w:displayBackgroundShape"));
+}

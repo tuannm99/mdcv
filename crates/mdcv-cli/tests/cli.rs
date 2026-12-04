@@ -309,3 +309,34 @@ fn end_to_end_example_builds_and_embeds_its_images() {
         );
     }
 }
+
+const BUILT_IN: [&str; 6] = [
+    "default",
+    "corporate",
+    "minimal",
+    "dark",
+    "editorial",
+    "startup",
+];
+
+#[test]
+fn every_built_in_theme_builds_every_format_without_files_on_disk() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("deck.md"),
+        "# T\n\ntext\n\n---\n\n# C\n\n::: layout comparison\n::: left-content\na\n:::\n::: right-content\nb\n:::\n",
+    )
+    .unwrap();
+    for theme in BUILT_IN {
+        for format in ["html", "pptx", "docx"] {
+            let output = std::process::Command::new(env!("CARGO_BIN_EXE_mdcv"))
+                .current_dir(dir.path())
+                .args(["build", "deck.md", "--to", format, "--theme", theme])
+                .output()
+                .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "{theme} {format}: {stderr}");
+            assert!(!stderr.contains("warning"), "{theme} {format}: {stderr}");
+        }
+    }
+}

@@ -1,0 +1,27 @@
+name: minimal
+extends: default
+
+colors:
+  primary: "#111111"
+  secondary: "#555555"
+  background: "#FFFFFF"
+  surface: "#F6F6F6"
+  text: "#222222"
+  muted: "#6B6B6B"
+  accent: "#111111"
+  border: "#E5E5E5"
+  code_background: "#F4F4F4"
+
+fonts:
+  heading:
+    family: "Helvetica"
+    fallback: ["Arial", "sans-serif"]
+    weight: bold
+  body:
+    family: "Helvetica"
+    fallback: ["Arial", "sans-serif"]
+    weight: normal
+  code:
+    family: "Consolas"
+    fallback: ["Courier New", "monospace"]
+    weight: normal
