@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (chưa phát hành)
+## 0.1.0 (2026-12-05)
 
 - Parser Markdown thành Document IR: bảng, footnote, frontmatter, slide, directive
   `layout`, vùng, `image`, `notes`.
