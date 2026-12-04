@@ -26,7 +26,7 @@ phản hơn trên nền đó. Cả hai dưới 4,5:1 thì cảnh báo.
 | DOCX | trang chảy liên tục, không có slide: cảnh báo |
 
 Giới hạn: sơ đồ Mermaid giữ màu của theme (PPTX cảnh báo, HTML lót nền theme dưới sơ
-đồ). Trong PPTX, chữ phụ (`muted`) không đảo màu.
+đồ). Trong PPTX, footer và số slide giữ màu `muted`.
 
 ## Callout
 

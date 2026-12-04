@@ -146,6 +146,9 @@ impl<'a> ContentBuilder<'a> {
             }
             bodies.push(std::mem::take(&mut self.segments));
         }
+        if self.inverted {
+            bodies.iter_mut().flatten().for_each(brighten);
+        }
         Ok(SlideContent {
             background,
             inverted: self.inverted,
@@ -723,6 +726,22 @@ fn push_text(runs: &mut Vec<Run>, text: &str, style: &RunStyle) {
 pub fn is_bold(weight: &str) -> bool {
     matches!(weight, "bold" | "semibold" | "bolder")
         || weight.parse::<u16>().is_ok_and(|weight| weight >= 600)
+}
+
+/// The muted color was chosen for the theme's background; on an inverted slide such
+/// text takes the ink color.
+fn brighten(segment: &mut Segment) {
+    let paragraphs = match segment {
+        Segment::Text(paragraphs) => paragraphs.as_mut_slice(),
+        Segment::Caption(paragraph) => std::slice::from_mut(paragraph),
+        Segment::Code(_) | Segment::Picture(_) | Segment::Table(_) => return,
+    };
+    for run in paragraphs.iter_mut().flat_map(|p| &mut p.runs) {
+        let (Run::Text(_, style) | Run::Break(style)) = run;
+        if style.color == "accent4" {
+            style.color = "tx1";
+        }
+    }
 }
 
 fn has_diagram(block: &Block) -> bool {
