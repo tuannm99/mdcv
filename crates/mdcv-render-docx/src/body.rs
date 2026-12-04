@@ -172,7 +172,8 @@ impl<'a> BodyBuilder<'a> {
         for footnote in &slide.footnotes {
             self.footnote(footnote)?;
         }
-        for _ in &slide.speaker_notes {
+        // Notes are for the presenter; a document would show them to every reader.
+        if !slide.speaker_notes.is_empty() {
             self.unsupported("speaker note");
         }
         Ok(())

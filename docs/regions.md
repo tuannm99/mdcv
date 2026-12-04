@@ -67,3 +67,30 @@ Thân khối là YAML. `src` bắt buộc; `alt`, `caption`, `width` (`1%`–`10
 (`left`, `center`, `right`), `fit` (`contain` mặc định, `cover`) tuỳ chọn. `ratio` chỉ
 dùng và bắt buộc với `cover`. Đặt được trong vùng. Khoá lạ hoặc giá trị sai là lỗi.
 Xem [ADR-0008](adr/0008-image-notes-footer.md).
+
+## Ghi chú thuyết trình: `::: notes`
+
+```markdown
+::: notes
+Nhắc **số liệu** quý trước.
+:::
+```
+
+Thân là Markdown. Không đặt trong vùng và không chứa directive khác. PPTX tạo notes page
+(chữ, danh sách, code); HTML ẩn ghi chú, phím `n` để hiện, nhưng **ghi chú vẫn nằm
+trong mã nguồn**; DOCX không đưa ghi chú vào và cảnh báo. Dùng `--no-notes` trước khi
+gửi file cho người khác.
+
+## Header, footer, số slide
+
+```yaml
+---
+header: Nội bộ
+footer: Công ty ABC
+slide_numbers: false
+---
+```
+
+`slide_numbers` ghi đè `elements.page_number.enabled` của theme (theme `default` bật).
+PowerPoint không có header trên slide nên `header` gây cảnh báo ở PPTX. Trong DOCX số
+là số trang.

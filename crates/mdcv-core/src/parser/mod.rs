@@ -116,12 +116,39 @@ fn parse_frontmatter(events: &mut EventIter) -> ParseResult<DocumentMetadata> {
         .and_then(|v| v.as_str())
         .map(str::to_owned);
 
+    let line = |key: &'static str| match mapping.get(key) {
+        None => Ok(None),
+        Some(serde_norway::Value::String(text)) => Ok(Some(text.clone())),
+        Some(serde_norway::Value::Number(number)) => Ok(Some(number.to_string())),
+        Some(_) => Err(ParseError::InvalidMetadata {
+            key,
+            expected: "a line of text",
+        }),
+    };
+    let header = line("header")?;
+    let footer = line("footer")?;
+    let slide_numbers = mapping
+        .get("slide_numbers")
+        .map(|value| {
+            value.as_bool().ok_or(ParseError::InvalidMetadata {
+                key: "slide_numbers",
+                expected: "true or false",
+            })
+        })
+        .transpose()?;
+
     Ok(DocumentMetadata {
         title,
         theme,
+        header,
+        footer,
+        slide_numbers,
         raw: Some(mapping),
     })
 }
+
+/// `::: notes` is written like a region but holds speaker notes.
+const NOTES: &str = "notes";
 
 struct OpenRegion {
     name: String,
@@ -152,6 +179,7 @@ fn parse_slides(
     let mut current = Vec::new();
     let mut layout: Option<String> = None;
     let mut region: Option<OpenRegion> = None;
+    let mut notes = Vec::new();
     let mut slide_start = 0usize;
     let mut last_end = 0usize;
     let mut number = 1u32;
@@ -187,6 +215,9 @@ fn parse_slides(
                         });
                     }
                     Kind::Image { figure, end } => {
+                        if region.as_ref().is_some_and(|open| open.name == NOTES) {
+                            return Err(invalid(directive.line, "notes cannot hold directives"));
+                        }
                         last_end = *end;
                         let node = BlockNode {
                             id: ids.next(),
@@ -202,14 +233,18 @@ fn parse_slides(
                         let open = region
                             .take()
                             .ok_or_else(|| invalid(directive.line, "no region to close"))?;
-                        current.push(BlockNode {
-                            id: ids.next(),
-                            span: open.start..span.end,
-                            block: Block::Region {
-                                name: open.name,
-                                body: open.body,
-                            },
-                        });
+                        if open.name == NOTES {
+                            notes.extend(open.body);
+                        } else {
+                            current.push(BlockNode {
+                                id: ids.next(),
+                                span: open.start..span.end,
+                                block: Block::Region {
+                                    name: open.name,
+                                    body: open.body,
+                                },
+                            });
+                        }
                     }
                 }
             }
@@ -230,7 +265,7 @@ fn parse_slides(
                     },
                     blocks: std::mem::take(&mut current),
                     footnotes: Vec::new(),
-                    speaker_notes: Vec::new(),
+                    speaker_notes: std::mem::take(&mut notes),
                 });
                 number += 1;
                 slide_start = span.end;
@@ -265,7 +300,7 @@ fn parse_slides(
         metadata: SlideMetadata { number, layout },
         blocks: current,
         footnotes: Vec::new(),
-        speaker_notes: Vec::new(),
+        speaker_notes: notes,
     });
 
     Ok(slides)

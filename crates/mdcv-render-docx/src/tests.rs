@@ -396,3 +396,21 @@ fn image_blocks_are_sized_aligned_and_cropped() {
         .iter()
         .any(|j| j["w:val"] == "right"));
 }
+
+#[test]
+fn headers_footers_and_page_numbers_are_page_parts() {
+    let rendered = build("---\nheader: Top\nfooter: Bottom\n---\n\na\n\n::: notes\nsecret\n:::\n");
+    assert_eq!(paragraphs(&xml(&rendered, "word/header1.xml")), ["Top"]);
+    let footer = xml(&rendered, "word/footer1.xml");
+    assert!(footer.contains(r#"w:instr=" PAGE ""#) && footer.contains("Bottom"));
+    let document = xml(&rendered, "word/document.xml");
+    assert_eq!(elements(&document, "w:footerReference").len(), 1);
+    assert!(!document.contains("secret"));
+    assert_eq!(rendered.diagnostics.len(), 1);
+}
+
+#[test]
+fn a_document_can_turn_page_numbers_off() {
+    let parts = unzip(&build("---\nslide_numbers: false\n---\n\na\n").bytes);
+    assert!(!parts.contains_key("word/footer1.xml"));
+}

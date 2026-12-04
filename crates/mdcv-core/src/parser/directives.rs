@@ -17,8 +17,6 @@ use crate::ir::Figure;
 const MARKER: &str = ":::";
 const LAYOUT_KEYWORD: &str = "layout";
 const IMAGE_KEYWORD: &str = "image";
-/// Kept free for a directive GUIDE.md §9 describes but mdcv does not have yet.
-const RESERVED: &[&str] = &["notes"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -158,9 +156,6 @@ fn parse_line(rest: &str) -> Result<Kind, String> {
     match words.as_slice() {
         [LAYOUT_KEYWORD, name] => valid_name(name).map(Kind::Layout),
         [LAYOUT_KEYWORD, ..] => Err("expected `::: layout <name>`".to_string()),
-        [name] if RESERVED.contains(name) => {
-            Err(format!("`{name}` is reserved and not supported yet"))
-        }
         [name] => valid_name(name).map(Kind::Open),
         _ => Err("expected a single region name".to_string()),
     }

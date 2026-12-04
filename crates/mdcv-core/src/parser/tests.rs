@@ -293,7 +293,8 @@ fn malformed_directives_report_their_line() {
         ("::: layout\n", 1, "layout <name>"),
         ("::: layout a\n::: layout b\n", 2, "second"),
         ("::: left\n::: layout a\n:::\n", 2, "inside a region"),
-        ("::: notes\n:::\n", 1, "reserved"),
+        ("::: notes\n::: image\nsrc: x\n:::\n:::\n", 2, "cannot hold"),
+        ("::: notes\n::: layout a\n:::\n", 2, "inside a region"),
         ("a\n\n::: image\nsrc: x.png\n", 3, "never closed"),
         ("::: image\nalt: x\n:::\n", 1, "needs `src`"),
         ("::: image\nsrc: x\nwidth: 300%\n:::\n", 1, "percentage"),
@@ -384,4 +385,29 @@ fn image_blocks_become_figures_in_place() {
         panic!("expected a region");
     };
     assert!(matches!(body[0].block, Block::Figure(_)));
+}
+
+#[test]
+fn notes_belong_to_their_slide_and_are_not_content() {
+    let doc = parse("a\n\n::: notes\nfirst\n:::\n\n::: notes\nsecond\n:::\n\n---\n\nb\n").unwrap();
+    assert_eq!(doc.slides[0].blocks.len(), 1);
+    assert_eq!(text_of(&doc.slides[0].speaker_notes), "firstsecond");
+    assert!(doc.slides[1].speaker_notes.is_empty());
+}
+
+#[test]
+fn page_settings_come_from_frontmatter() {
+    let doc = parse("---\nheader: H\nfooter: 2026\nslide_numbers: false\n---\n").unwrap();
+    assert_eq!(doc.metadata.header.as_deref(), Some("H"));
+    assert_eq!(doc.metadata.footer.as_deref(), Some("2026"));
+    assert_eq!(doc.metadata.slide_numbers, Some(false));
+    for bad in [
+        "---\nfooter: [a]\n---\n",
+        "---\nslide_numbers: maybe\n---\n",
+    ] {
+        assert!(matches!(
+            parse(bad),
+            Err(crate::ParseError::InvalidMetadata { .. })
+        ));
+    }
 }

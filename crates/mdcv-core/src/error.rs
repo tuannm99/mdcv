@@ -14,6 +14,12 @@ pub enum ParseError {
         source: serde_norway::Error,
     },
 
+    #[error("invalid frontmatter: `{key}` must be {expected}")]
+    InvalidMetadata {
+        key: &'static str,
+        expected: &'static str,
+    },
+
     #[error("invalid directive on line {line}: {reason}")]
     InvalidDirective { line: usize, reason: String },
 

@@ -26,10 +26,30 @@ pub fn render(
     let highlighter = Highlighter::new(theme.colors.code_background_is_dark());
     let mut renderer = Renderer::new(registry, ctx, &highlighter);
 
+    let numbered = document
+        .metadata
+        .slide_numbers
+        .unwrap_or(theme.page_number.enabled);
     let mut slides_html = String::new();
     for (index, slide) in document.slides.iter().enumerate() {
         let mut body = renderer.render_slide(slide)?;
         body.push_str(&renderer.render_footnotes(&slide.footnotes)?);
+        if !slide.speaker_notes.is_empty() {
+            let notes = renderer.render_blocks(&slide.speaker_notes)?;
+            body.push_str(&format!(r#"<aside class="mdcv-notes">{notes}</aside>"#));
+        }
+        if let Some(header) = &document.metadata.header {
+            body.insert_str(
+                0,
+                &format!(
+                    r#"<header class="mdcv-page-header">{}</header>"#,
+                    escape(header)
+                ),
+            );
+        }
+        // A single flowing page needs no number.
+        let number = (numbered && document.slides.len() > 1).then_some(slide.metadata.number);
+        body.push_str(&page_footer(document.metadata.footer.as_deref(), number));
         let current_class = if index == 0 { " mdcv-current" } else { "" };
         slides_html.push_str(&format!(
             r#"<section class="mdcv-slide{current_class}" data-index="{index}">{body}</section>"#
@@ -97,4 +117,15 @@ pub fn render(
         files,
         warnings: renderer.warnings,
     })
+}
+
+fn page_footer(text: Option<&str>, number: Option<u32>) -> String {
+    if text.is_none() && number.is_none() {
+        return String::new();
+    }
+    let text = escape(text.unwrap_or_default());
+    let number = number
+        .map(|n| format!(r#"<span class="mdcv-slide-number">{n}</span>"#))
+        .unwrap_or_default();
+    format!(r#"<footer class="mdcv-page-footer"><span>{text}</span>{number}</footer>"#)
 }

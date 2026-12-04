@@ -31,6 +31,8 @@ const TABLE_SCALE: f32 = 0.8;
 const CAPTION_SCALE: f32 = 0.75;
 const CODE_LINE_HEIGHT: f32 = 1.35;
 const FOOTNOTE_SCALE: f32 = 0.7;
+/// Points.
+const NOTES_SIZE: f32 = 12.0;
 
 #[derive(Debug, Clone, Copy, Default)]
 struct Context {
@@ -57,6 +59,8 @@ pub struct ContentBuilder<'a> {
     sources: &'a Sources<'a>,
     media: &'a mut MediaStore,
     media_rels: HashMap<MediaId, String>,
+    /// Building a notes page, which holds text only.
+    notes: bool,
     /// Images met inside the text being built, placed right after it.
     pending_images: Vec<ImageRef>,
     segments: Vec<Segment>,
@@ -80,6 +84,7 @@ impl<'a> ContentBuilder<'a> {
             sources,
             media,
             media_rels: HashMap::new(),
+            notes: false,
             pending_images: Vec::new(),
             segments: Vec::new(),
         }
@@ -116,10 +121,31 @@ impl<'a> ContentBuilder<'a> {
             }
             bodies.push(std::mem::take(&mut self.segments));
         }
-        for node in &slide.speaker_notes {
-            self.unsupported(block_kind(&node.block));
-        }
         Ok(SlideContent { title, bodies })
+    }
+
+    /// The paragraphs of a notes page.
+    pub fn build_notes(mut self, blocks: &[BlockNode]) -> PptxResult<Vec<Paragraph>> {
+        self.notes = true;
+        for node in blocks {
+            self.block(node, Context::default())?;
+        }
+        let scale = NOTES_SIZE / self.theme.typography.body.size;
+        let mut paragraphs = Vec::new();
+        for segment in self.segments {
+            if let Segment::Text(text) | Segment::Code(text) = segment {
+                paragraphs.extend(text);
+            }
+        }
+        for paragraph in &mut paragraphs {
+            resize(paragraph, scale);
+            for run in &mut paragraph.runs {
+                let (Run::Text(_, style) | Run::Break(style)) = run;
+                // Colors chosen for slide backgrounds may not show on paper.
+                style.color = "tx1";
+            }
+        }
+        Ok(paragraphs)
     }
 
     /// The opening paragraph is set small, after the footnote's number.
@@ -142,6 +168,15 @@ impl<'a> ContentBuilder<'a> {
     }
 
     fn block(&mut self, node: &BlockNode, context: Context) -> PptxResult<()> {
+        if self.notes
+            && matches!(
+                node.block,
+                Block::Table(_) | Block::Image(_) | Block::Figure(_) | Block::MermaidDiagram(_)
+            )
+        {
+            self.not_in_notes(block_kind(&node.block));
+            return Ok(());
+        }
         match &node.block {
             Block::Heading { level, inline } => {
                 let paragraph = self.heading(*level, inline, context);
@@ -296,7 +331,18 @@ impl<'a> ContentBuilder<'a> {
     }
 
     /// An image on its own, or one moved out of the text that contained it.
+    fn not_in_notes(&mut self, kind: &'static str) {
+        self.diagnostics.push(Diagnostic::NotInNotes {
+            slide: self.slide,
+            kind,
+        });
+    }
+
     fn image(&mut self, image: &ImageRef, figure: Option<&Figure>) -> PptxResult<()> {
+        if self.notes {
+            self.not_in_notes("image");
+            return Ok(());
+        }
         let Some(markdown_dir) = self.sources.markdown_dir else {
             self.diagnostics
                 .push(Diagnostic::ImageWithoutBaseDirectory {
@@ -599,13 +645,22 @@ impl<'a> ContentBuilder<'a> {
 
 /// Scales a paragraph's type, tightening the space after it.
 fn shrink(paragraph: &mut Paragraph, factor: f32) {
+    resize(paragraph, factor);
+    paragraph.space_after /= 2.0;
+    for run in &mut paragraph.runs {
+        let (Run::Text(_, style) | Run::Break(style)) = run;
+        style.color = "accent4";
+    }
+}
+
+fn resize(paragraph: &mut Paragraph, factor: f32) {
     paragraph.size *= factor;
     paragraph.line *= factor;
-    paragraph.space_after *= factor / 2.0;
+    paragraph.space_before *= factor;
+    paragraph.space_after *= factor;
     for run in &mut paragraph.runs {
         let (Run::Text(_, style) | Run::Break(style)) = run;
         style.size *= factor;
-        style.color = "accent4";
     }
 }
 

@@ -9,6 +9,10 @@ use crate::selection::FALLBACK_LAYOUT;
 pub enum Diagnostic {
     /// Content present in the source that is missing from the generated file.
     UnsupportedBlock { slide: u32, kind: &'static str },
+    /// Speaker notes hold text only.
+    NotInNotes { slide: u32, kind: &'static str },
+    /// PowerPoint slides have a footer but no header.
+    HeaderNotSupported,
     /// The link text is kept but is not clickable.
     LinkNotExported { slide: u32, target: String },
     /// The slide's content went into the fallback layout in source order, because
@@ -40,6 +44,14 @@ impl fmt::Display for Diagnostic {
             Self::UnsupportedBlock { slide, kind } => write!(
                 f,
                 "slide {slide}: {kind} is not supported in PPTX and is missing from the output"
+            ),
+            Self::NotInNotes { slide, kind } => write!(
+                f,
+                "slide {slide}: {kind} is not supported in speaker notes and is missing from them"
+            ),
+            Self::HeaderNotSupported => write!(
+                f,
+                "the header is missing from the output because PowerPoint slides have no header"
             ),
             Self::LinkNotExported { slide, target } => write!(
                 f,

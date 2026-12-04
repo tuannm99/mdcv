@@ -14,6 +14,13 @@ use quick_xml::Reader;
 use crate::{render, Diagnostic, LayoutProblem, Mermaid, PptxError, RenderOptions};
 
 fn default_theme() -> Theme {
+    // Most tests count shapes and texts; page numbers have their own tests.
+    let mut theme = numbered_theme();
+    theme.page_number.enabled = false;
+    theme
+}
+
+fn numbered_theme() -> Theme {
     let themes = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../themes");
     load_theme(&FsThemeSource::new(vec![themes]), "default").unwrap()
 }
@@ -1138,4 +1145,48 @@ fn image_blocks_are_sized_aligned_and_cropped() {
     assert!((width - height).abs() <= 1);
     // Against the right edge of a 13.333in slide with a 0.8in margin.
     assert!(x > 8_000_000, "{x}");
+}
+
+#[test]
+fn slides_carry_a_footer_and_a_live_number() {
+    let theme = numbered_theme();
+    let document = mdcv_core::parse("---\nfooter: Acme\n---\n\na\n\n---\n\nb\n").unwrap();
+    let parts = unzip(&render_default(&document, &theme).unwrap().bytes);
+    let slide = &parts["ppt/slides/slide2.xml"];
+    assert_eq!(paragraph_texts(slide), ["b", "Acme", "2"]);
+    assert_eq!(elements(slide, "a:fld")[0]["type"], "slidenum");
+    for part in [
+        "ppt/slideMasters/slideMaster1.xml",
+        "ppt/slideLayouts/slideLayout1.xml",
+    ] {
+        let kinds: Vec<_> = elements(&parts[part], "p:ph")
+            .into_iter()
+            .map(|p| p["type"].clone())
+            .collect();
+        assert!(kinds.contains(&"sldNum".to_string()), "{part}");
+        assert!(kinds.contains(&"ftr".to_string()), "{part}");
+    }
+}
+
+#[test]
+fn speaker_notes_become_notes_pages() {
+    let rendered = build(
+        "a\n\n::: notes\nsay [this](https://example.com)\n\n- point\n\n| t |\n|---|\n| 1 |\n:::\n\n---\n\nb\n",
+    );
+    assert_eq!(
+        rendered.diagnostics,
+        [crate::Diagnostic::NotInNotes {
+            slide: 1,
+            kind: "table"
+        }]
+    );
+    let parts = unzip(&rendered.bytes);
+    let notes = &parts["ppt/notesSlides/notesSlide1.xml"];
+    assert_eq!(paragraph_texts(notes), ["say this", "point"]);
+    assert!(parts["ppt/notesSlides/_rels/notesSlide1.xml.rels"].contains("https://example.com"));
+    assert!(parts["ppt/slides/_rels/slide1.xml.rels"].contains("notesSlide1.xml"));
+    assert!(parts["ppt/presentation.xml"].contains("p:notesMasterIdLst"));
+    assert!(parts.contains_key("ppt/notesMasters/notesMaster1.xml"));
+    assert!(!parts.contains_key("ppt/notesSlides/notesSlide2.xml"));
+    assert!(!parts["ppt/slides/slide1.xml"].contains("point"));
 }

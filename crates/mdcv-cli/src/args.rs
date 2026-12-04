@@ -78,6 +78,10 @@ pub struct BuildArgs {
     #[arg(long)]
     pub page_breaks: bool,
 
+    /// Leave `::: notes` out of the output.
+    #[arg(long)]
+    pub no_notes: bool,
+
     /// Mermaid CLI executable. Defaults to `mmdc` on PATH.
     #[arg(long, value_name = "PATH", conflicts_with = "no_mermaid")]
     pub mmdc: Option<String>,

@@ -26,6 +26,12 @@ pub type Span = Range<usize>;
 pub struct DocumentMetadata {
     pub title: Option<String>,
     pub theme: Option<String>,
+    /// Shown at the top of every page or slide.
+    pub header: Option<String>,
+    /// Shown at the bottom of every page or slide.
+    pub footer: Option<String>,
+    /// `slide_numbers`; overrides the theme.
+    pub slide_numbers: Option<bool>,
     pub raw: Option<serde_norway::Mapping>,
 }
 
@@ -67,9 +73,7 @@ pub struct Slide {
     pub blocks: Vec<BlockNode>,
     /// Footnotes first referenced on this slide, in number order.
     pub footnotes: Vec<Footnote>,
-    /// Speaker notes. Always empty until a notes directive grammar is defined;
-    /// kept as a field now because GUIDE.md §6.1/§6.4 require the IR to be able to
-    /// represent speaker notes at all, not because extraction is implemented.
+    /// The content of this slide's `::: notes` blocks.
     pub speaker_notes: Vec<BlockNode>,
 }
 

@@ -1,5 +1,6 @@
 //! Builders for the individual XML parts of a presentation.
 
+pub mod extras;
 pub mod graphics;
 pub mod presentation;
 pub mod shapes;

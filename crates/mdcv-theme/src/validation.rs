@@ -3,7 +3,9 @@
 //! principle 8: "configuration is validated before rendering").
 
 use crate::error::{ThemeError, ThemeResult};
-use crate::resolved::{Colors, FontSpec, Fonts, Slide, Spacing, Theme, TypeStyle, Typography};
+use crate::resolved::{
+    Colors, FontSpec, Fonts, PageNumber, Slide, Spacing, Theme, TypeStyle, Typography,
+};
 use crate::schema::{
     ColorsPartial, FontSpecPartial, FontsPartial, SlidePartial, SpacingPartial, ThemeFile,
     TypeStylePartial, TypographyPartial,
@@ -38,7 +40,11 @@ pub(crate) fn finalize(requested: &str, merged: ThemeFile) -> ThemeResult<Theme>
     let spacing = finalize_spacing(&name, required!(merged.spacing, "spacing"))?;
     let slide = finalize_slide(&name, required!(merged.slide, "slide"))?;
 
+    let elements = merged.elements.unwrap_or_default();
+    let page_number = finalize_page_number(&name, &elements)?;
+
     Ok(Theme {
+        page_number,
         name,
         version,
         colors,
@@ -46,9 +52,38 @@ pub(crate) fn finalize(requested: &str, merged: ThemeFile) -> ThemeResult<Theme>
         typography,
         spacing,
         slide,
-        elements: merged.elements.unwrap_or_default(),
+        elements,
         assets: merged.assets.unwrap_or_default(),
     })
+}
+
+fn finalize_page_number(theme: &str, elements: &serde_norway::Mapping) -> ThemeResult<PageNumber> {
+    let Some(settings) = elements.get("page_number") else {
+        return Ok(PageNumber::default());
+    };
+    let invalid = |field: &str, reason: &str| ThemeError::InvalidValue {
+        name: theme.to_string(),
+        field: field.to_string(),
+        value: String::new(),
+        reason: reason.to_string(),
+    };
+    let enabled = match settings.get("enabled") {
+        None => false,
+        Some(value) => value
+            .as_bool()
+            .ok_or_else(|| invalid("elements.page_number.enabled", "expected true or false"))?,
+    };
+    let color = match settings.get("color") {
+        None => None,
+        Some(value) => {
+            let field = "elements.page_number.color";
+            let text = value
+                .as_str()
+                .ok_or_else(|| invalid(field, "expected '#RRGGBB'"))?;
+            Some(hex_color(theme, field, text.to_string())?)
+        }
+    };
+    Ok(PageNumber { enabled, color })
 }
 
 fn hex_color(theme: &str, field: &str, value: String) -> ThemeResult<String> {
