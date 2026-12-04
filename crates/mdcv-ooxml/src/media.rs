@@ -239,7 +239,7 @@ impl MediaStore {
 
 impl MediaStore {
     /// A theme's logo, whose path the theme loader has already confined.
-    pub fn logo(&mut self, path: &std::path::Path) -> MediaResult<Graphic> {
+    pub fn theme_image(&mut self, path: &std::path::Path) -> MediaResult<Graphic> {
         let parts = path
             .parent()
             .zip(path.file_name().and_then(|name| name.to_str()));

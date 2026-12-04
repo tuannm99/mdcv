@@ -73,6 +73,7 @@ pub fn render(
     let mut stylesheet = renderer.branding_css(theme)?;
     stylesheet.push_str(&css::generate(theme));
     stylesheet.push('\n');
+    stylesheet.push_str(&css::components(theme));
     stylesheet.push_str(&highlighter.css());
     // After the highlighter's rules, which set their own background.
     stylesheet.push_str(css::CODE_BLOCK_OVERRIDE);

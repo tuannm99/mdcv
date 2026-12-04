@@ -1,11 +1,12 @@
 //! Pictures and tables.
 
 use mdcv_core::ir::ColumnAlignment;
-use mdcv_theme::Theme;
+use mdcv_theme::{ComponentStyle, Theme};
 
 use super::shapes::{paragraph, rectangle, scheme_fill, transform};
 use crate::model::{Picture, Table};
 use crate::placement::{Frame, CELL_INSET_X, CELL_INSET_Y};
+use mdcv_ooxml::style;
 use mdcv_ooxml::xml::Element;
 
 const SVG_EXTENSION: &str = "{96DAC541-7B7A-43D3-8B79-37D633B846F1}";
@@ -20,7 +21,7 @@ fn identity(id: usize, name: &str) -> Element {
         .attr("name", format!("{name} {id}"))
 }
 
-pub fn picture(id: usize, picture: &Picture, frame: Frame) -> Element {
+pub fn picture(id: usize, picture: &Picture, frame: Frame, look: &ComponentStyle) -> Element {
     let mut blip = Element::new("a:blip").attr("r:embed", &picture.raster_rel);
     if let Some(svg) = &picture.svg_rel {
         // Versions that understand the extension draw the SVG instead of the PNG.
@@ -53,7 +54,9 @@ pub fn picture(id: usize, picture: &Picture, frame: Frame) -> Element {
         .child(
             Element::new("p:spPr")
                 .child(transform(frame))
-                .child(rectangle()),
+                .child(rectangle())
+                .children(look.border.as_ref().map(style::line))
+                .children(look.shadow.then(style::shadow)),
         )
 }
 
@@ -87,9 +90,14 @@ pub fn table(theme: &Theme, id: usize, table: &Table, frame: Frame) -> Element {
                 ColumnAlignment::Right => mdcv_layout::Alignment::End,
             };
             let border = |name: &'static str| {
-                Element::new(name)
-                    .attr("w", 12_700)
-                    .child(scheme_fill("accent5"))
+                let (width, fill) = match &theme.components.table.border {
+                    Some(border) => (
+                        emu(border.width),
+                        Element::new("a:solidFill").child(super::srgb(&border.color)),
+                    ),
+                    None => (12_700, scheme_fill("accent5")),
+                };
+                Element::new(name).attr("w", width).child(fill)
             };
             Element::new("a:tc")
                 .child(

@@ -1,3 +1,4 @@
+mod components;
 mod contrast;
 pub mod error;
 mod inheritance;
@@ -8,6 +9,7 @@ mod resolver;
 pub mod schema;
 mod validation;
 
+pub use components::{Border, ComponentStyle, Components};
 pub use contrast::{contrast_ratio, CodeForeground, SlideInk};
 pub use error::{ThemeError, ThemeResult};
 pub use loader::{FsThemeSource, MemoryThemeSource, ThemeSource};

@@ -5,6 +5,8 @@ use std::fmt;
 pub enum Diagnostic {
     /// Content present in the source that is missing from the generated file.
     Unsupported { slide: u32, kind: &'static str },
+    /// Part of the theme has no equivalent in a flowing document.
+    ThemeNotSupported(&'static str),
     /// The link text is kept but is not clickable.
     LinkNotExported { slide: u32, target: String },
     /// [`crate::RenderOptions::markdown_dir`] is unset, so the image is missing.
@@ -16,6 +18,9 @@ pub enum Diagnostic {
 impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::ThemeNotSupported(feature) => {
+                write!(f, "{feature} of the theme is not supported in DOCX")
+            }
             Self::Unsupported { slide, kind } => write!(
                 f,
                 "slide {slide}: {kind} is not supported in DOCX and is missing from the output"

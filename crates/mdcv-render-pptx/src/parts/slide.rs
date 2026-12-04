@@ -11,6 +11,7 @@ use crate::content::is_bold;
 use crate::model::{Picture, Segment, SlideContent};
 use crate::placement::{Frame, Placement};
 use crate::selection::Template;
+use mdcv_ooxml::media::Crop;
 use mdcv_ooxml::xml::Element;
 
 /// Shape id 1 belongs to the shape tree itself.
@@ -69,6 +70,19 @@ fn color_map(
     })
 }
 
+fn picture_background(rel: &str, crop: Crop) -> Element {
+    Element::new("p:bg").child(
+        Element::new("p:bgPr")
+            .child(
+                Element::new("a:blipFill")
+                    .child(Element::new("a:blip").attr("r:embed", rel))
+                    .children(crop.source_rect())
+                    .child(Element::new("a:stretch").child(Element::new("a:fillRect"))),
+            )
+            .child(Element::new("a:effectLst")),
+    )
+}
+
 fn background(color: &str) -> Element {
     Element::new("p:bg").child(
         Element::new("p:bgPr")
@@ -85,6 +99,7 @@ pub fn slide_master(
     layout_rels: &[String],
     page: PageSettings,
     logo: Option<(&Picture, Frame)>,
+    backdrop: Option<(&str, Crop)>,
 ) -> Element {
     let mut tree = empty_shape_tree();
     if let Some(region) = fallback.title {
@@ -92,14 +107,20 @@ pub fn slide_master(
     }
     tree = tree.children(extras::strip(theme, page, FIRST_SHAPE_ID + 1, None));
     // Layouts and slides show the master's shapes, so one picture covers them all.
-    tree = tree.children(logo.map(|(picture, frame)| graphics::picture(LOGO_ID, picture, frame)));
+    tree =
+        tree.children(logo.map(|(picture, frame)| {
+            graphics::picture(LOGO_ID, picture, frame, &Default::default())
+        }));
 
     let map = color_map("p:clrMap", color_slots(slots_are_swapped(theme)), "hlink");
 
     pml_root("p:sldMaster")
         .child(
             Element::new("p:cSld")
-                .child(background(&theme.slide.background))
+                .child(match backdrop {
+                    Some((rel, crop)) => picture_background(rel, crop),
+                    None => background(&theme.slide.background),
+                })
                 .child(tree),
         )
         .child(map)
@@ -184,7 +205,9 @@ pub fn slide(
                 Segment::Caption(paragraph) => {
                     boxed(TextBox::Caption, std::slice::from_ref(paragraph))
                 }
-                Segment::Picture(picture) => graphics::picture(id, picture, shape.frame),
+                Segment::Picture(picture) => {
+                    graphics::picture(id, picture, shape.frame, &theme.components.image)
+                }
                 Segment::Table(table) => graphics::table(theme, id, table, shape.frame),
             });
             id += 1;

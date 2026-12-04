@@ -54,7 +54,9 @@ fn logo_picture(
     media: &mut MediaStore,
     rels: &mut Relationships,
 ) -> PptxResult<(Picture, Frame)> {
-    let graphic = media.logo(&logo.path).map_err(|e| PptxError::media(0, e))?;
+    let graphic = media
+        .theme_image(&logo.path)
+        .map_err(|e| PptxError::media(0, e))?;
     let mut embed = |id| rels.add(IMAGE_REL, format!("../media/{}", media.get(id).file));
     let raster_rel = embed(graphic.raster);
     let svg_rel = graphic.svg.map(&mut embed);
@@ -166,6 +168,23 @@ pub fn render(
         .as_ref()
         .map(|logo| logo_picture(theme, logo, &mut media, &mut master_rels))
         .transpose()?;
+    let backdrop = theme
+        .background_image
+        .as_ref()
+        .map(|path| -> PptxResult<_> {
+            let graphic = media
+                .theme_image(path)
+                .map_err(|e| PptxError::media(0, e))?;
+            // Cropped rather than stretched to the slide's shape.
+            let thousandths = |inches: f32| (inches * 1000.0).round() as u16;
+            let (graphic, crop) = graphic.cover((
+                thousandths(theme.slide.width),
+                thousandths(theme.slide.height),
+            ));
+            let file = &media.get(graphic.raster).file;
+            Ok((master_rels.add(IMAGE_REL, format!("../media/{file}")), crop))
+        })
+        .transpose()?;
     package.add_xml(
         "ppt/slideMasters/slideMaster1.xml",
         content_type!("presentationml.slideMaster"),
@@ -175,6 +194,7 @@ pub fn render(
             &layout_rels,
             page,
             logo.as_ref().map(|(picture, frame)| (picture, *frame)),
+            backdrop.as_ref().map(|(rel, crop)| (rel.as_str(), *crop)),
         ),
         master_rels,
     )?;

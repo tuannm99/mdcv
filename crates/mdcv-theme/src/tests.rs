@@ -254,3 +254,39 @@ fn diagrams_take_the_theme_colors_unless_another_mermaid_theme_is_named() {
         ("forest".to_string(), Default::default())
     );
 }
+
+#[test]
+fn component_styles_are_validated() {
+    let source = FsThemeSource::new(vec![repo_themes_dir()]);
+    assert_eq!(
+        load_theme(&source, "default").unwrap().components,
+        Default::default()
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let load = |elements: &str| {
+        let theme = dir.path().join("t");
+        std::fs::create_dir_all(&theme).unwrap();
+        let base = repo_themes_dir().join("default/theme.yaml");
+        let text = std::fs::read_to_string(base).unwrap();
+        let start = text.find("\nelements:").unwrap();
+        std::fs::write(
+            theme.join("theme.yaml"),
+            format!("{}\nelements:\n{elements}", &text[..start]),
+        )
+        .unwrap();
+        load_theme(&FsThemeSource::new(vec![dir.path().into()]), "t")
+    };
+    let parts = load("  image:\n    shadow: true\n    border: {color: \"#112233\"}\n")
+        .unwrap()
+        .components;
+    assert!(parts.image.shadow);
+    assert_eq!(parts.image.border.unwrap().width, 1.0);
+    for bad in [
+        "  image: {radius: 3}\n",
+        "  table: {shadow: true}\n",
+        "  code_block: {border: {color: red}}\n",
+        "  code_block: {border: {color: \"#000000\", width: 99}}\n",
+    ] {
+        assert!(load(bad).is_err(), "{bad}");
+    }
+}

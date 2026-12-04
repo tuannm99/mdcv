@@ -6,6 +6,7 @@ pub mod doc_props;
 mod error;
 pub mod media;
 pub mod package;
+pub mod style;
 pub mod theme;
 pub mod units;
 pub mod uri;

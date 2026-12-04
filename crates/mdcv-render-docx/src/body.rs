@@ -246,7 +246,7 @@ impl<'a> BodyBuilder<'a> {
     pub fn logo(&mut self, logo: &Logo) -> DocxResult<(Element, Part)> {
         let graphic = self
             .media
-            .logo(&logo.path)
+            .theme_image(&logo.path)
             .map_err(|e| DocxError::media(0, e))?;
         let body = std::mem::take(&mut self.part);
         let raster = self.media_rel(graphic.raster);
@@ -262,6 +262,7 @@ impl<'a> BodyBuilder<'a> {
             svg_rel: svg.as_deref(),
             alt: "Logo",
             crop: Crop::default(),
+            look: &Default::default(),
             width: emu(width),
             height: emu(height),
         });
@@ -629,6 +630,7 @@ impl<'a> BodyBuilder<'a> {
             svg_rel: svg.as_deref(),
             alt,
             crop,
+            look: &self.theme.components.image,
             width: emu(natural_width),
             height: emu(natural_height),
         })
@@ -642,6 +644,11 @@ impl<'a> BodyBuilder<'a> {
             .entry(id)
             .or_insert_with(|| rels.add(IMAGE_REL, format!("media/{file}")))
             .clone()
+    }
+
+    pub fn theme_not_supported(&mut self, feature: &'static str) {
+        self.diagnostics
+            .push(Diagnostic::ThemeNotSupported(feature));
     }
 
     /// Paragraph content. Images wider than `width` are shrunk to it.

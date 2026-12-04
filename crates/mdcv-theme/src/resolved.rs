@@ -19,6 +19,9 @@ pub struct Theme {
     /// `elements.page_number`.
     pub page_number: PageNumber,
     pub logo: Option<Logo>,
+    pub components: crate::Components,
+    /// `assets.background`, drawn behind every slide.
+    pub background_image: Option<PathBuf>,
     pub assets: serde_norway::Mapping,
 }
 
