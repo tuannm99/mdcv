@@ -375,3 +375,24 @@ fn footnotes_are_native_with_their_own_relationships() {
 fn documents_without_footnotes_have_no_footnote_part() {
     assert!(!unzip(&build("a\n").bytes).contains_key("word/footnotes.xml"));
 }
+
+#[test]
+fn image_blocks_are_sized_aligned_and_cropped() {
+    let dir = image_dir();
+    let options = RenderOptions {
+        markdown_dir: Some(dir.path().to_path_buf()),
+        ..RenderOptions::default()
+    };
+    let rendered = build_with(
+        "::: image\nsrc: wide.png\nwidth: 50%\nalign: right\nfit: cover\nratio: 1:1\n:::\n",
+        &options,
+    );
+    let document = xml(&rendered, "word/document.xml");
+    let extent = &elements(&document, "wp:extent")[0];
+    assert_eq!(extent["cx"], extent["cy"]);
+    assert!((extent["cx"].parse::<i64>().unwrap() - 2_865_755).abs() <= 1);
+    assert_eq!(elements(&document, "a:srcRect")[0]["l"], "25000");
+    assert!(elements(&document, "w:jc")
+        .iter()
+        .any(|j| j["w:val"] == "right"));
+}

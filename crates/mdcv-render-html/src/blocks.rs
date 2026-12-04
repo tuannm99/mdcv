@@ -1,4 +1,7 @@
-use mdcv_core::ir::{Block, BlockNode, ColumnAlignment, Footnote, MermaidDiagram, TableBlock};
+use mdcv_core::ir::{
+    Block, BlockNode, ColumnAlignment, Figure, Footnote, HorizontalAlign, MermaidDiagram,
+    TableBlock,
+};
 
 use crate::error::HtmlResult;
 use crate::escape::escape;
@@ -55,6 +58,7 @@ impl Renderer<'_> {
                     .unwrap_or_default();
                 format!(r#"<figure class="mdcv-image">{img_tag}{caption}</figure>"#)
             }
+            Block::Figure(figure) => self.render_figure(figure)?,
             Block::MermaidDiagram(diagram) => self.render_mermaid(diagram)?,
             Block::ThematicBreak => "<hr>".to_string(),
             Block::Region { name, body } => format!(
@@ -68,6 +72,36 @@ impl Renderer<'_> {
                 escape(&directive.source)
             ),
         })
+    }
+
+    fn render_figure(&mut self, figure: &Figure) -> HtmlResult<String> {
+        let mut classes = String::from("mdcv-image");
+        let mut style = String::new();
+        if let Some(percent) = figure.width {
+            classes.push_str(" mdcv-sized");
+            style.push_str(&format!("width:{percent}%;"));
+        }
+        if let Some((width, height)) = figure.cover {
+            classes.push_str(" mdcv-cover");
+            style.push_str(&format!("--mdcv-ratio:{width} / {height};"));
+        }
+        if let Some(align) = figure.align {
+            classes.push_str(match align {
+                HorizontalAlign::Left => " mdcv-align-left",
+                HorizontalAlign::Center => " mdcv-align-center",
+                HorizontalAlign::Right => " mdcv-align-right",
+            });
+        }
+        let img = self.render_img_tag(&figure.image)?;
+        let caption = figure
+            .image
+            .title
+            .as_deref()
+            .map(|t| format!("<figcaption>{}</figcaption>", escape(t)))
+            .unwrap_or_default();
+        Ok(format!(
+            r#"<figure class="{classes}" style="{style}">{img}{caption}</figure>"#
+        ))
     }
 
     fn render_list(

@@ -4,6 +4,7 @@
 mod blocks;
 mod directives;
 mod footnotes;
+mod image;
 mod inline;
 
 use std::collections::BTreeMap;
@@ -184,6 +185,18 @@ fn parse_slides(
                             start: span.start,
                             body: Vec::new(),
                         });
+                    }
+                    Kind::Image { figure, end } => {
+                        last_end = *end;
+                        let node = BlockNode {
+                            id: ids.next(),
+                            span: span.start..*end,
+                            block: Block::Figure(figure.clone()),
+                        };
+                        match &mut region {
+                            Some(open) => open.body.push(node),
+                            None => current.push(node),
+                        }
                     }
                     Kind::Close => {
                         let open = region

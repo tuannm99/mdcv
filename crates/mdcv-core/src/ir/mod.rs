@@ -101,6 +101,8 @@ pub enum Block {
     },
     Blockquote(Vec<BlockNode>),
     Image(ImageRef),
+    /// A `::: image` block (ADR-0008).
+    Figure(Figure),
     MermaidDiagram(MermaidDiagram),
     ThematicBreak,
     /// Content a `::: <name>` ... `:::` block assigns to a layout region (ADR-0007).
@@ -147,11 +149,29 @@ pub struct Footnote {
 /// against the Markdown file's directory, validating it exists, and reading its
 /// dimensions are `mdcv-assets` responsibilities (Phase 3, GUIDE.md §10.2) — the
 /// parser must not touch the filesystem.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageRef {
     pub source: String,
     pub alt: String,
     pub title: Option<String>,
+}
+
+/// An image with presentation settings; its caption is `image.title`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Figure {
+    pub image: ImageRef,
+    /// Percent of the available width, 1–100. `None` keeps the natural size.
+    pub width: Option<u8>,
+    pub align: Option<HorizontalAlign>,
+    /// The `width:height` box the image is cropped to fill (`fit: cover`).
+    pub cover: Option<(u16, u16)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HorizontalAlign {
+    Left,
+    Center,
+    Right,
 }
 
 /// A Mermaid code fence, preserved verbatim (GUIDE.md §11.5).

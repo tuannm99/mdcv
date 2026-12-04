@@ -47,6 +47,7 @@ pub fn picture(id: usize, picture: &Picture, frame: Frame) -> Element {
         .child(
             Element::new("p:blipFill")
                 .child(blip)
+                .children(picture.crop.source_rect())
                 .child(Element::new("a:stretch").child(Element::new("a:fillRect"))),
         )
         .child(

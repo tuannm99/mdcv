@@ -5,8 +5,10 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use mdcv_core::ir::{
-    Block, BlockNode, ColumnAlignment, Footnote, ImageRef, Inline, Slide, TableBlock,
+    Block, BlockNode, ColumnAlignment, Figure, Footnote, HorizontalAlign, ImageRef, Inline, Slide,
+    TableBlock,
 };
+use mdcv_layout::Alignment;
 use mdcv_theme::{CodeForeground, Theme, TypeStyle};
 
 use crate::diagnostics::{block_kind, Diagnostic};
@@ -15,7 +17,7 @@ use crate::model::{
     Bullet, Font, Paragraph, Picture, Run, RunStyle, Segment, SlideContent, Table, Title,
 };
 use crate::selection::Selected;
-use mdcv_ooxml::media::{Graphic, MediaId, MediaStore, Mermaid};
+use mdcv_ooxml::media::{Crop, Graphic, MediaId, MediaStore, Mermaid};
 use mdcv_ooxml::package::{Relationships, HYPERLINK_REL, IMAGE_REL};
 use mdcv_ooxml::uri::external_uri;
 
@@ -172,14 +174,15 @@ impl<'a> ContentBuilder<'a> {
                 self.report_moved_images();
                 self.flush_images()?;
             }
-            Block::Image(image) => self.image(image)?,
+            Block::Image(image) => self.image(image, None)?,
+            Block::Figure(figure) => self.image(&figure.image, Some(figure))?,
             Block::MermaidDiagram(diagram) => match self.sources.mermaid {
                 Some(mermaid) => {
                     let graphic = self
                         .media
                         .diagram(mermaid, &diagram.source)
                         .map_err(|e| PptxError::media(self.slide, e))?;
-                    self.picture(graphic, "Mermaid diagram", diagram.title.as_deref());
+                    self.picture(graphic, "Mermaid diagram", diagram.title.as_deref(), None);
                 }
                 None => self
                     .diagnostics
@@ -293,7 +296,7 @@ impl<'a> ContentBuilder<'a> {
     }
 
     /// An image on its own, or one moved out of the text that contained it.
-    fn image(&mut self, image: &ImageRef) -> PptxResult<()> {
+    fn image(&mut self, image: &ImageRef, figure: Option<&Figure>) -> PptxResult<()> {
         let Some(markdown_dir) = self.sources.markdown_dir else {
             self.diagnostics
                 .push(Diagnostic::ImageWithoutBaseDirectory {
@@ -306,18 +309,39 @@ impl<'a> ContentBuilder<'a> {
             .media
             .image(markdown_dir, self.sources.asset_dirs, &image.source)
             .map_err(|e| PptxError::media(self.slide, e))?;
-        self.picture(graphic, &image.alt, image.title.as_deref());
+        self.picture(graphic, &image.alt, image.title.as_deref(), figure);
         Ok(())
     }
 
-    fn picture(&mut self, graphic: Graphic, alt: &str, caption: Option<&str>) {
+    fn picture(
+        &mut self,
+        graphic: Graphic,
+        alt: &str,
+        caption: Option<&str>,
+        figure: Option<&Figure>,
+    ) {
+        let (graphic, crop) = match figure.and_then(|f| f.cover) {
+            Some(ratio) => graphic.cover(ratio),
+            None => (graphic, Crop::default()),
+        };
+        // A chosen width or a box to fill may enlarge the picture.
+        let sized = figure.is_some_and(|f| f.width.is_some() || f.cover.is_some());
         let picture = Picture {
             raster_rel: self.media_rel(graphic.raster),
             svg_rel: graphic.svg.map(|id| self.media_rel(id)),
             alt: alt.to_string(),
             width: graphic.width,
             height: graphic.height,
-            max_enlarge: graphic.max_enlarge,
+            max_enlarge: graphic.max_enlarge.filter(|_| !sized),
+            width_share: figure
+                .and_then(|f| f.width)
+                .map_or(1.0, |percent| f32::from(percent) / 100.0),
+            align: figure.and_then(|f| f.align).map(|align| match align {
+                HorizontalAlign::Left => Alignment::Start,
+                HorizontalAlign::Center => Alignment::Center,
+                HorizontalAlign::Right => Alignment::End,
+            }),
+            crop,
         };
         self.segments.push(Segment::Picture(picture));
         if let Some(caption) = caption {
@@ -370,7 +394,7 @@ impl<'a> ContentBuilder<'a> {
 
     fn flush_images(&mut self) -> PptxResult<()> {
         for image in std::mem::take(&mut self.pending_images) {
-            self.image(&image)?;
+            self.image(&image, None)?;
         }
         Ok(())
     }

@@ -49,3 +49,21 @@ PPTX dùng `title-content`, HTML xếp dọc.
   độ, bề rộng theo tỉ lệ, chiều cao theo nội dung; màn hình hẹp thì xếp dọc. Slide chỉ
   có `::: layout` mà không có vùng thì hiển thị như bình thường.
 - `--layout` và `--slide-layout` chỉ áp dụng cho PPTX.
+
+## Ảnh: `::: image`
+
+```markdown
+::: image
+src: ./assets/architecture.png
+width: 80%
+align: center
+fit: cover
+ratio: 16:9
+caption: System Architecture
+:::
+```
+
+Thân khối là YAML. `src` bắt buộc; `alt`, `caption`, `width` (`1%`–`100%`), `align`
+(`left`, `center`, `right`), `fit` (`contain` mặc định, `cover`) tuỳ chọn. `ratio` chỉ
+dùng và bắt buộc với `cover`. Đặt được trong vùng. Khoá lạ hoặc giá trị sai là lỗi.
+Xem [ADR-0008](adr/0008-image-notes-footer.md).

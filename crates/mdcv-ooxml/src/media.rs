@@ -15,6 +15,8 @@ pub use mdcv_diagram::DiagramError;
 use mdcv_diagram::{DiagramCache, DiagramOptions, DiagramRenderer, OutputFormat};
 use resvg::{tiny_skia, usvg};
 
+use crate::xml::Element;
+
 /// Why a picture could not be prepared. Renderers add where it happened.
 #[derive(Debug)]
 pub enum MediaError {
@@ -52,6 +54,47 @@ pub struct Media {
     pub file: String,
     pub content_type: &'static str,
     pub bytes: Vec<u8>,
+}
+
+/// What `a:srcRect` cuts from each side, in thousandths of a percent.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Crop {
+    /// From the left and from the right.
+    pub horizontal: u32,
+    /// From the top and from the bottom.
+    pub vertical: u32,
+}
+
+impl Crop {
+    /// `None` when nothing is cut.
+    pub fn source_rect(self) -> Option<Element> {
+        (self != Self::default()).then(|| {
+            Element::new("a:srcRect")
+                .attr("l", self.horizontal)
+                .attr("t", self.vertical)
+                .attr("r", self.horizontal)
+                .attr("b", self.vertical)
+        })
+    }
+}
+
+impl Graphic {
+    /// Crops evenly so that what remains fills a `width:height` box. The returned
+    /// size is that of the remaining part.
+    pub fn cover(mut self, (width, height): (u16, u16)) -> (Self, Crop) {
+        let target = f32::from(width) / f32::from(height.max(1));
+        let natural = self.width / self.height.max(f32::MIN_POSITIVE);
+        let cut = |kept: f32| ((1.0 - kept) / 2.0 * 100_000.0).round() as u32;
+        let mut crop = Crop::default();
+        if natural > target {
+            crop.horizontal = cut(target / natural);
+            self.width = self.height * target;
+        } else {
+            crop.vertical = cut(natural / target);
+            self.height = self.width / target;
+        }
+        (self, crop)
+    }
 }
 
 /// One displayable picture: a raster, plus the vector original for SVG sources.

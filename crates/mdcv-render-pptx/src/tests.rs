@@ -1119,3 +1119,23 @@ fn a_title_only_layout_cannot_hold_footnotes() {
     assert_eq!(rendered.diagnostics.len(), 1);
     assert_eq!(layout_name(&unzip(&rendered.bytes)), "title-content");
 }
+
+#[test]
+fn image_blocks_are_sized_aligned_and_cropped() {
+    let dir = tempfile::tempdir().unwrap();
+    image::RgbImage::new(200, 100)
+        .save(dir.path().join("photo.png"))
+        .unwrap();
+    let rendered = build_in(
+        &dir,
+        "::: image\nsrc: photo.png\nwidth: 25%\nalign: right\nfit: cover\nratio: 1:1\n:::\n",
+    )
+    .unwrap();
+    let slide = &unzip(&rendered.bytes)["ppt/slides/slide1.xml"];
+    let crop = &elements(slide, "a:srcRect")[0];
+    assert_eq!((crop["l"].as_str(), crop["t"].as_str()), ("25000", "0"));
+    let (x, _, width, height) = *frames(slide).last().unwrap();
+    assert!((width - height).abs() <= 1);
+    // Against the right edge of a 13.333in slide with a 0.8in margin.
+    assert!(x > 8_000_000, "{x}");
+}

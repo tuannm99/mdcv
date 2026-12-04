@@ -1,6 +1,8 @@
 //! Slide content, independent of both the Document IR and the XML that encodes it.
 
 use mdcv_core::ir::ColumnAlignment;
+use mdcv_layout::Alignment;
+use mdcv_ooxml::media::Crop;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Font {
@@ -69,6 +71,11 @@ pub struct Picture {
     pub height: f32,
     /// `None` when the picture can be enlarged freely.
     pub max_enlarge: Option<f32>,
+    /// Share of the region's width the picture may take.
+    pub width_share: f32,
+    /// Overrides the region's horizontal alignment.
+    pub align: Option<Alignment>,
+    pub crop: Crop,
 }
 
 #[derive(Debug, Clone, PartialEq)]

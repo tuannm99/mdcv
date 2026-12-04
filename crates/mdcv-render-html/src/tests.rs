@@ -506,3 +506,25 @@ fn footnotes_are_linked_and_shown_on_their_slide() {
         .unwrap();
     assert!(aside.contains("the note"));
 }
+
+#[test]
+fn image_blocks_carry_their_presentation() {
+    let dir = TempDir::new().unwrap();
+    write_test_png(dir.path(), "photo.png");
+    let doc = mdcv_core::parse(
+        "::: image\nsrc: photo.png\nwidth: 40%\nalign: left\nfit: cover\nratio: 4:3\ncaption: C\n:::\n",
+    )
+    .unwrap();
+    let ctx = RenderContext {
+        markdown_dir: dir.path(),
+        asset_dirs: &[],
+        output_mode: OutputMode::Standalone,
+        mermaid_renderer: None,
+        layouts: None,
+    };
+    let html = render(&doc, &default_theme(), &mut AssetRegistry::new(), &ctx)
+        .unwrap()
+        .html;
+    assert!(html.contains(r#"class="mdcv-image mdcv-sized mdcv-cover mdcv-align-left" style="width:40%;--mdcv-ratio:4 / 3;""#));
+    assert!(html.contains("<figcaption>C</figcaption>"));
+}

@@ -109,7 +109,7 @@ pub(crate) fn block_kind(block: &Block) -> &'static str {
         Block::Table(_) => "table",
         Block::CodeBlock { .. } => "code block",
         Block::Blockquote(_) => "blockquote",
-        Block::Image(_) => "image",
+        Block::Image(_) | Block::Figure(_) => "image",
         Block::MermaidDiagram(_) => "Mermaid diagram",
         Block::ThematicBreak => "thematic break",
         Block::Region { .. } => "region",

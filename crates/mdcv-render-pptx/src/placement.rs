@@ -146,7 +146,13 @@ fn place_region(
             height = height.max(area.y + area.height - y);
         }
         // Only pictures are narrower than the region.
-        let x = area.x + align_offset(region.align.horizontal, area.width - width);
+        let align = match segment {
+            Segment::Picture(Picture {
+                align: Some(own), ..
+            }) => *own,
+            _ => region.align.horizontal,
+        };
+        let x = area.x + align_offset(align, area.width - width);
         shapes.push(BodyShape {
             frame: Frame {
                 x,
@@ -200,7 +206,7 @@ fn aspect(picture: &Picture) -> f32 {
 }
 
 fn natural_limit(picture: &Picture, width: f32) -> f32 {
-    let fit_width = width / aspect(picture);
+    let fit_width = width * picture.width_share / aspect(picture);
     match picture.max_enlarge {
         Some(factor) => fit_width.min(picture.height * factor),
         None => fit_width,

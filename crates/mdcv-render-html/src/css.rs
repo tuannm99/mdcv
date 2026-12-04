@@ -240,6 +240,11 @@ figure.mdcv-image img {{
   max-width: 100%;
   height: auto;
 }}
+figure.mdcv-sized img, figure.mdcv-cover img {{ width: 100%; }}
+figure.mdcv-cover img {{ aspect-ratio: var(--mdcv-ratio); object-fit: cover; }}
+figure.mdcv-align-left {{ margin-right: auto; text-align: left; }}
+figure.mdcv-align-center {{ margin-left: auto; margin-right: auto; }}
+figure.mdcv-align-right {{ margin-left: auto; text-align: right; }}
 figure.mdcv-diagram svg {{
   max-width: 100%;
   height: auto;
