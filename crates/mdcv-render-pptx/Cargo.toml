@@ -11,15 +11,13 @@ mdcv-assets = { path = "../mdcv-assets" }
 mdcv-core = { path = "../mdcv-core" }
 mdcv-diagram = { path = "../mdcv-diagram" }
 mdcv-layout = { path = "../mdcv-layout" }
+mdcv-ooxml = { path = "../mdcv-ooxml" }
 mdcv-theme = { path = "../mdcv-theme" }
 thiserror.workspace = true
-zip.workspace = true
-quick-xml.workspace = true
-imagesize.workspace = true
-image.workspace = true
-resvg.workspace = true
 
 [dev-dependencies]
+zip.workspace = true
+quick-xml.workspace = true
 tempfile.workspace = true
 # Extra encoders, to synthesize image fixtures.
 image = { workspace = true, features = ["jpeg", "gif"] }

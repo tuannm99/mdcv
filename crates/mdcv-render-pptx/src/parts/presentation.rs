@@ -1,7 +1,7 @@
 //! `ppt/presentation.xml`.
 
 use super::pml_root;
-use crate::ooxml::xml::Element;
+use mdcv_ooxml::xml::Element;
 
 /// The schema requires master ids and layout ids to be at least 2^31, and unique
 /// across both lists.

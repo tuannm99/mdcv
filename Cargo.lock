@@ -536,6 +536,7 @@ dependencies = [
  "mdcv-core",
  "mdcv-diagram",
  "mdcv-layout",
+ "mdcv-render-docx",
  "mdcv-render-html",
  "mdcv-render-pptx",
  "mdcv-theme",
@@ -574,6 +575,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "mdcv-ooxml"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "imagesize",
+ "mdcv-assets",
+ "mdcv-diagram",
+ "mdcv-theme",
+ "quick-xml",
+ "resvg",
+ "thiserror",
+ "zip",
+]
+
+[[package]]
+name = "mdcv-render-docx"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "mdcv-core",
+ "mdcv-diagram",
+ "mdcv-ooxml",
+ "mdcv-theme",
+ "quick-xml",
+ "tempfile",
+ "thiserror",
+ "zip",
+]
+
+[[package]]
 name = "mdcv-render-html"
 version = "0.1.0"
 dependencies = [
@@ -594,14 +625,13 @@ name = "mdcv-render-pptx"
 version = "0.1.0"
 dependencies = [
  "image",
- "imagesize",
  "mdcv-assets",
  "mdcv-core",
  "mdcv-diagram",
  "mdcv-layout",
+ "mdcv-ooxml",
  "mdcv-theme",
  "quick-xml",
- "resvg",
  "serde_norway",
  "tempfile",
  "thiserror",

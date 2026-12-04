@@ -6,6 +6,7 @@ use mdcv_assets::AssetRegistry;
 use mdcv_core::ir::{Block, BlockNode, Document};
 use mdcv_diagram::{DiagramCache, DiagramError, DiagramOptions, DiagramRenderer, MmdcBackend};
 use mdcv_layout::{LayoutSet, LayoutWarning};
+use mdcv_render_docx::DocxError;
 use mdcv_render_html::mermaid::{DiagramPrerenderer, MermaidPrerenderer};
 use mdcv_render_html::{OutputMode, RenderContext};
 use mdcv_render_pptx::{Mermaid, PptxError, RenderOptions};
@@ -70,6 +71,25 @@ impl Job<'_> {
         Ok(layouts)
     }
 
+    fn mermaid<'b>(&self, backend: &'b MmdcBackend) -> Option<Mermaid<'b>> {
+        (!self.args.no_mermaid).then(|| Mermaid {
+            renderer: backend,
+            cache_dir: cache_dir(),
+            options: DiagramOptions::default(),
+        })
+    }
+
+    /// Reports the renderer's diagnostics and writes its single output file.
+    fn finish(&self, diagnostics: &[impl std::fmt::Display], bytes: &[u8]) -> Result<(), String> {
+        for diagnostic in diagnostics {
+            self.warn(diagnostic);
+        }
+        let output = self.output_file();
+        self.write(&output, bytes)?;
+        self.done(&output);
+        Ok(())
+    }
+
     fn backend(&self) -> MmdcBackend {
         match &self.args.mmdc {
             Some(executable) => MmdcBackend::new().with_executable(executable),
@@ -115,18 +135,23 @@ pub fn run(args: &BuildArgs) -> Result<(), String> {
     match args.to {
         Format::Html => html(&job),
         Format::Pptx => pptx(&job),
+        Format::Docx => docx(&job),
     }
 }
 
 /// Rejects options that the chosen format would silently ignore.
 fn check_flags(args: &BuildArgs) -> Result<(), String> {
-    match args.to {
-        Format::Html if args.layout.is_some() || !args.slide_layouts.is_empty() => {
-            Err("--layout and --slide-layout apply to --to pptx only".to_string())
-        }
-        Format::Pptx if args.assets => Err("--assets applies to --to html only".to_string()),
-        _ => Ok(()),
+    let layout_flags = args.layout.is_some() || !args.slide_layouts.is_empty();
+    if layout_flags && args.to != Format::Pptx {
+        return Err("--layout and --slide-layout apply to --to pptx only".to_string());
     }
+    if args.assets && args.to != Format::Html {
+        return Err("--assets applies to --to html only".to_string());
+    }
+    if args.page_breaks && args.to != Format::Docx {
+        return Err("--page-breaks applies to --to docx only".to_string());
+    }
+    Ok(())
 }
 
 fn html(job: &Job) -> Result<(), String> {
@@ -201,33 +226,44 @@ fn pptx(job: &Job) -> Result<(), String> {
     let options = RenderOptions {
         markdown_dir: Some(job.markdown_dir.clone()),
         asset_dirs: args.asset_dirs.clone(),
-        mermaid: (!args.no_mermaid).then(|| Mermaid {
-            renderer: &backend,
-            cache_dir: cache_dir(),
-            options: DiagramOptions::default(),
-        }),
+        mermaid: job.mermaid(&backend),
         layout: args.layout.clone(),
         slide_layouts: args.slide_layouts.iter().cloned().collect(),
     };
     let rendered = mdcv_render_pptx::render(&job.document, &job.theme, &layouts, &options)
         .map_err(|error| match &error {
-            PptxError::Diagram { source, .. }
-                if matches!(**source, DiagramError::NotInstalled { .. }) =>
-            {
-                format!(
-                    "{error}\nhint: install @mermaid-js/mermaid-cli, pass --mmdc PATH, \
-                     or pass --no-mermaid to leave diagrams out"
-                )
-            }
+            PptxError::Diagram { source, .. } => with_mermaid_hint(&error, source),
             _ => error.to_string(),
         })?;
-    for diagnostic in &rendered.diagnostics {
-        job.warn(diagnostic);
+    job.finish(&rendered.diagnostics, &rendered.bytes)
+}
+
+fn docx(job: &Job) -> Result<(), String> {
+    let backend = job.backend();
+    let options = mdcv_render_docx::RenderOptions {
+        markdown_dir: Some(job.markdown_dir.clone()),
+        asset_dirs: job.args.asset_dirs.clone(),
+        mermaid: job.mermaid(&backend),
+        page_breaks: job.args.page_breaks,
+    };
+    let rendered = mdcv_render_docx::render(&job.document, &job.theme, &options).map_err(
+        |error| match &error {
+            DocxError::Diagram { source, .. } => with_mermaid_hint(&error, source),
+            _ => error.to_string(),
+        },
+    )?;
+    job.finish(&rendered.diagnostics, &rendered.bytes)
+}
+
+fn with_mermaid_hint(error: &dyn std::fmt::Display, source: &DiagramError) -> String {
+    if matches!(source, DiagramError::NotInstalled { .. }) {
+        format!(
+            "{error}\nhint: install @mermaid-js/mermaid-cli, pass --mmdc PATH, \
+             or pass --no-mermaid to leave diagrams out"
+        )
+    } else {
+        error.to_string()
     }
-    let output = job.output_file();
-    job.write(&output, &rendered.bytes)?;
-    job.done(&output);
-    Ok(())
 }
 
 fn has_regions(document: &Document) -> bool {

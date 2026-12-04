@@ -7,9 +7,9 @@ use super::shapes::{font_size, scheme_fill, slide_title, text_box, title_templat
 use super::{graphics, pml_root, srgb};
 use crate::content::is_bold;
 use crate::model::{Segment, SlideContent};
-use crate::ooxml::xml::Element;
 use crate::placement::Placement;
 use crate::selection::Template;
+use mdcv_ooxml::xml::Element;
 
 /// Shape id 1 belongs to the shape tree itself.
 const FIRST_SHAPE_ID: usize = 2;

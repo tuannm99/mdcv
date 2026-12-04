@@ -1,0 +1,20 @@
+[package]
+name = "mdcv-render-docx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Editable Word (OOXML) renderer for mdcv"
+
+[dependencies]
+mdcv-core = { path = "../mdcv-core" }
+mdcv-ooxml = { path = "../mdcv-ooxml" }
+mdcv-theme = { path = "../mdcv-theme" }
+thiserror.workspace = true
+
+[dev-dependencies]
+mdcv-diagram = { path = "../mdcv-diagram" }
+tempfile.workspace = true
+image.workspace = true
+zip.workspace = true
+quick-xml.workspace = true

@@ -9,11 +9,21 @@ use std::io::Cursor;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+pub use mdcv_assets::AssetError;
 use mdcv_assets::{AssetId, AssetRegistry, ImageFormat};
+pub use mdcv_diagram::DiagramError;
 use mdcv_diagram::{DiagramCache, DiagramOptions, DiagramRenderer, OutputFormat};
 use resvg::{tiny_skia, usvg};
 
-use crate::error::{PptxError, PptxResult};
+/// Why a picture could not be prepared. Renderers add where it happened.
+#[derive(Debug)]
+pub enum MediaError {
+    Asset(Box<mdcv_assets::AssetError>),
+    Diagram(Box<mdcv_diagram::DiagramError>),
+    Conversion { image: String, reason: String },
+}
+
+pub type MediaResult<T> = Result<T, MediaError>;
 
 /// Pixel density Mermaid is rendered at, unless the caller sets `scale`.
 const DIAGRAM_SCALE: f32 = 3.0;
@@ -38,7 +48,7 @@ pub struct MediaId(usize);
 
 #[derive(Debug, Clone)]
 pub struct Media {
-    /// File name under `ppt/media/`.
+    /// File name under the package's media directory.
     pub file: String,
     pub content_type: &'static str,
     pub bytes: Vec<u8>,
@@ -85,15 +95,11 @@ impl MediaStore {
 
     pub fn image(
         &mut self,
-        slide: u32,
         markdown_dir: &std::path::Path,
         asset_dirs: &[PathBuf],
         source: &str,
-    ) -> PptxResult<Graphic> {
-        let asset = |error| PptxError::Asset {
-            slide,
-            source: Box::new(error),
-        };
+    ) -> MediaResult<Graphic> {
+        let asset = |error| MediaError::Asset(Box::new(error));
         let id = self
             .registry
             .resolve_and_register(markdown_dir, asset_dirs, source)
@@ -112,8 +118,7 @@ impl MediaStore {
                 source: error,
             })
         })?;
-        let convert = |reason: String| PptxError::ImageConversion {
-            slide,
+        let convert = |reason: String| MediaError::Conversion {
             image: source.to_string(),
             reason,
         };
@@ -147,7 +152,7 @@ impl MediaStore {
         Ok(graphic)
     }
 
-    pub fn diagram(&mut self, slide: u32, mermaid: &Mermaid, source: &str) -> PptxResult<Graphic> {
+    pub fn diagram(&mut self, mermaid: &Mermaid, source: &str) -> MediaResult<Graphic> {
         if let Some(graphic) = self.diagrams.get(source) {
             return Ok(*graphic);
         }
@@ -164,18 +169,14 @@ impl MediaStore {
             ),
             ..mermaid.options.clone()
         };
-        let failed = |error| PptxError::Diagram {
-            slide,
-            source: Box::new(error),
-        };
+        let failed = |error| MediaError::Diagram(Box::new(error));
         let rendered = self
             .cache
             .get_or_insert_with(|| DiagramCache::new(&mermaid.cache_dir))
             .get_or_render(mermaid.renderer, source, &options)
             .map_err(failed)?;
         let size =
-            imagesize::blob_size(&rendered.bytes).map_err(|error| PptxError::ImageConversion {
-                slide,
+            imagesize::blob_size(&rendered.bytes).map_err(|error| MediaError::Conversion {
                 image: "Mermaid diagram".to_string(),
                 reason: error.to_string(),
             })?;
@@ -203,7 +204,7 @@ fn webp_to_png(bytes: &[u8]) -> Result<Vec<u8>, String> {
     Ok(png.into_inner())
 }
 
-/// The picture PowerPoint shows when it cannot draw the SVG itself.
+/// The picture Office shows when it cannot draw the SVG itself.
 fn rasterize_svg(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let mut options = usvg::Options::default();
     // By default usvg reads any local file an `<image href>` names, which would let

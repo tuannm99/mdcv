@@ -8,6 +8,8 @@ members = [
   "crates/mdcv-layout",
   "crates/mdcv-diagram",
   "crates/mdcv-render-pptx",
+    "crates/mdcv-ooxml",
+    "crates/mdcv-render-docx",
   "crates/mdcv-cli",
 ]
 

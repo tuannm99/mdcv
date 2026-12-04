@@ -1,0 +1,18 @@
+[package]
+name = "mdcv-ooxml"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Office Open XML building blocks shared by mdcv's PowerPoint and Word renderers"
+
+[dependencies]
+mdcv-assets = { path = "../mdcv-assets" }
+mdcv-diagram = { path = "../mdcv-diagram" }
+mdcv-theme = { path = "../mdcv-theme" }
+thiserror.workspace = true
+zip.workspace = true
+quick-xml.workspace = true
+imagesize.workspace = true
+image.workspace = true
+resvg.workspace = true

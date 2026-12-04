@@ -5,8 +5,8 @@ use mdcv_theme::Theme;
 
 use super::shapes::{paragraph, rectangle, scheme_fill, transform};
 use crate::model::{Picture, Table};
-use crate::ooxml::xml::Element;
 use crate::placement::{Frame, CELL_INSET_X, CELL_INSET_Y};
+use mdcv_ooxml::xml::Element;
 
 const SVG_EXTENSION: &str = "{96DAC541-7B7A-43D3-8B79-37D633B846F1}";
 const SVG_NAMESPACE: &str = "http://schemas.microsoft.com/office/drawing/2016/SVG/main";

@@ -8,14 +8,14 @@ use mdcv_core::ir::{Block, BlockNode, ColumnAlignment, ImageRef, Inline, Slide, 
 use mdcv_theme::{CodeForeground, Theme, TypeStyle};
 
 use crate::diagnostics::{block_kind, Diagnostic};
-use crate::error::PptxResult;
-use crate::media::{Graphic, MediaId, MediaStore, Mermaid};
+use crate::error::{PptxError, PptxResult};
 use crate::model::{
     Bullet, Font, Paragraph, Picture, Run, RunStyle, Segment, SlideContent, Table, Title,
 };
-use crate::ooxml::package::{Relationships, HYPERLINK_REL, IMAGE_REL};
-use crate::ooxml::uri::external_uri;
 use crate::selection::Selected;
+use mdcv_ooxml::media::{Graphic, MediaId, MediaStore, Mermaid};
+use mdcv_ooxml::package::{Relationships, HYPERLINK_REL, IMAGE_REL};
+use mdcv_ooxml::uri::external_uri;
 
 /// Points of indentation per list or quote level.
 const INDENT: f32 = 24.0;
@@ -145,7 +145,10 @@ impl<'a> ContentBuilder<'a> {
             Block::Image(image) => self.image(image)?,
             Block::MermaidDiagram(diagram) => match self.sources.mermaid {
                 Some(mermaid) => {
-                    let graphic = self.media.diagram(self.slide, mermaid, &diagram.source)?;
+                    let graphic = self
+                        .media
+                        .diagram(mermaid, &diagram.source)
+                        .map_err(|e| PptxError::media(self.slide, e))?;
                     self.picture(graphic, "Mermaid diagram", diagram.title.as_deref());
                 }
                 None => self
@@ -268,12 +271,10 @@ impl<'a> ContentBuilder<'a> {
                 });
             return Ok(());
         };
-        let graphic = self.media.image(
-            self.slide,
-            markdown_dir,
-            self.sources.asset_dirs,
-            &image.source,
-        )?;
+        let graphic = self
+            .media
+            .image(markdown_dir, self.sources.asset_dirs, &image.source)
+            .map_err(|e| PptxError::media(self.slide, e))?;
         self.picture(graphic, &image.alt, image.title.as_deref());
         Ok(())
     }

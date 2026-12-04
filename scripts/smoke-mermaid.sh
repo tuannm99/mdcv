@@ -20,7 +20,9 @@ MARKDOWN
 
 cargo run --locked --quiet -p mdcv-cli -- build "$work/deck.md" --to pptx --mmdc "$mmdc"
 cargo run --locked --quiet -p mdcv-cli -- build "$work/deck.md" --to html --mmdc "$mmdc"
+cargo run --locked --quiet -p mdcv-cli -- build "$work/deck.md" --to docx --mmdc "$mmdc"
 
 unzip -l "$work/deck.pptx" | grep -q 'ppt/media/image1.png'
+unzip -l "$work/deck.docx" | grep -q 'word/media/image1.png'
 grep -q '<figure class="mdcv-diagram"><svg' "$work/deck.html"
 echo "Mermaid smoke test passed"

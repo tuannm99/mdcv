@@ -18,6 +18,7 @@ cargo run -p mdcv-cli -- build deck.md --to pptx   # hoặc chạy không cần 
 mdcv build deck.md --to html                      # → deck.html (một file)
 mdcv build deck.md --to html --assets -o dist     # → dist/presentation.html + assets/
 mdcv build deck.md --to pptx --theme corporate    # → deck.pptx
+mdcv build note.md --to docx                      # → note.docx
 mdcv build deck.md --to pptx --slide-layout 1=section-divider --slide-layout 5=closing
 mdcv build deck.md --to pptx --theme ./my-theme -o out/deck.pptx
 ```
@@ -26,7 +27,7 @@ mdcv build deck.md --to pptx --theme ./my-theme -o out/deck.pptx
 
 | Tùy chọn | Ý nghĩa |
 |---|---|
-| `--to html\|pptx` | Bắt buộc |
+| `--to html\|pptx\|docx` | Bắt buộc |
 | `-o, --output` | File đầu ra; với `--assets` là thư mục (mặc định `dist`). Mặc định đặt cạnh file nguồn, đổi phần mở rộng |
 | `--theme` | Tên hoặc đường dẫn theme; ưu tiên hơn key `theme` trong frontmatter |
 | `--theme-dir` | Thư mục tìm theme bổ sung (lặp được) |
@@ -34,6 +35,7 @@ mdcv build deck.md --to pptx --theme ./my-theme -o out/deck.pptx
 | `--assets` | Chỉ HTML: tách file asset |
 | `--layout` | Chỉ PPTX: layout cho mọi slide |
 | `--slide-layout N=NAME` | Chỉ PPTX: layout cho slide `N` (lặp được) |
+| `--page-breaks` | Chỉ DOCX: mỗi `---` sang trang mới |
 | `--mmdc PATH` | Đường dẫn Mermaid CLI; mặc định tìm `mmdc` trên `PATH` |
 | `--no-mermaid` | Không chạy `mmdc` |
 | `-q, --quiet` | Chỉ in lỗi |
@@ -52,7 +54,7 @@ tại, rồi theme nhúng sẵn trong binary (`default`, `corporate`). Theme kh�
 | | Có `mmdc` | Không có `mmdc` | `--no-mermaid` |
 |---|---|---|---|
 | HTML | SVG render sẵn | Cảnh báo, trình duyệt render bằng Mermaid từ CDN | Trình duyệt render từ CDN |
-| PPTX | Ảnh PNG | **Lỗi** (kèm gợi ý) | Bỏ sơ đồ, có cảnh báo |
+| PPTX, DOCX | Ảnh PNG | **Lỗi** (kèm gợi ý) | Bỏ sơ đồ, có cảnh báo |
 
 Nếu truyền `--mmdc` mà không chạy được thì luôn là lỗi. Cache sơ đồ nằm ở
 `$XDG_CACHE_HOME/mdcv/mermaid`, `%LOCALAPPDATA%\mdcv\mermaid` hoặc
