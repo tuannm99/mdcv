@@ -56,6 +56,8 @@ pub struct SlideMetadata {
     pub number: u32,
     /// Set by a `::: layout <name>` line.
     pub layout: Option<String>,
+    /// `#RRGGBB`, set by a `::: background` line.
+    pub background: Option<String>,
 }
 
 /// A slide: the content between two top-level thematic breaks (GUIDE.md §6.4).

@@ -28,6 +28,7 @@ fn slide(blocks: Vec<BlockNode>) -> Slide {
         id: 0,
         span: 0..0,
         metadata: SlideMetadata {
+            background: None,
             number: 1,
             layout: None,
         },
@@ -604,4 +605,16 @@ fn inlined_diagrams_get_ids_of_their_own() {
     let out = crate::mermaid::with_unique_id(svg, 2);
     assert_eq!(out.matches("mdcv-mermaid-2").count(), 6, "{out}");
     assert!(out.contains("<text>my-svg</text>"));
+}
+
+#[test]
+fn a_slide_background_flips_the_ink_when_needed() {
+    let html = render_html(
+        "::: background #000000\n\na\n\n---\n\n::: background #FEFEFE\n\nb\n",
+        &default_theme(),
+    );
+    assert!(html.contains(
+        r##"class="mdcv-slide mdcv-current mdcv-inverted" style="--mdcv-slide-background:#000000""##
+    ));
+    assert!(html.contains(r##"class="mdcv-slide" style="--mdcv-slide-background:#FEFEFE""##));
 }

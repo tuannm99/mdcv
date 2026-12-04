@@ -170,6 +170,10 @@ impl<'a> BodyBuilder<'a> {
 
     pub fn slide(&mut self, slide: &Slide) -> DocxResult<()> {
         self.slide = slide.metadata.number;
+        // Pages flow, so there is no slide to color.
+        if slide.metadata.background.is_some() {
+            self.unsupported("slide background");
+        }
         for node in &slide.blocks {
             self.block(node, Context::default())?;
         }

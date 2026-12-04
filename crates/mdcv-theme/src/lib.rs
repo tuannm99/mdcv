@@ -8,7 +8,7 @@ mod resolver;
 pub mod schema;
 mod validation;
 
-pub use contrast::{contrast_ratio, CodeForeground};
+pub use contrast::{contrast_ratio, CodeForeground, SlideInk};
 pub use error::{ThemeError, ThemeResult};
 pub use loader::{FsThemeSource, MemoryThemeSource, ThemeSource};
 pub use resolved::{

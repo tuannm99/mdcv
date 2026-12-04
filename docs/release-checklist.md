@@ -49,7 +49,7 @@ Trình duyệt:
 
 ## Giới hạn đã biết
 
-- Directive màu nền theo slide, callout, style component: chưa làm.
+- Directive đổi style của một thành phần: chưa làm.
 - Viền, đổ bóng, ảnh nền trong theme: chưa làm.
 - Ảnh remote: chưa làm.
 - Nhúng font vào PPTX/DOCX: không làm.

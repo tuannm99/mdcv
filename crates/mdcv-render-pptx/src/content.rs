@@ -64,6 +64,7 @@ pub struct ContentBuilder<'a> {
     media_rels: HashMap<MediaId, String>,
     /// Building a notes page, which holds text only.
     notes: bool,
+    inverted: bool,
     /// Images met inside the text being built, placed right after it.
     pending_images: Vec<ImageRef>,
     segments: Vec<Segment>,
@@ -88,6 +89,7 @@ impl<'a> ContentBuilder<'a> {
             media,
             media_rels: HashMap::new(),
             notes: false,
+            inverted: false,
             pending_images: Vec::new(),
             segments: Vec::new(),
         }
@@ -95,6 +97,26 @@ impl<'a> ContentBuilder<'a> {
 
     /// Builds what `selected` puts on `slide`.
     pub fn build(mut self, slide: &Slide, selected: &Selected) -> PptxResult<SlideContent> {
+        let background = slide.metadata.background.clone();
+        if let Some(color) = &background {
+            let ink = self.theme.colors.on_background(color);
+            self.inverted = ink.inverted;
+            if ink.is_faint() {
+                self.diagnostics.push(Diagnostic::FaintBackground {
+                    slide: self.slide,
+                    color: color.clone(),
+                });
+            }
+            if selected
+                .bodies
+                .iter()
+                .flatten()
+                .any(|node| has_diagram(&node.block))
+            {
+                self.diagnostics
+                    .push(Diagnostic::DiagramOnBackground { slide: self.slide });
+            }
+        }
         let mut title = None;
         if let Some(node) = selected.title {
             if let Block::Heading { level, inline } = &node.block {
@@ -124,7 +146,12 @@ impl<'a> ContentBuilder<'a> {
             }
             bodies.push(std::mem::take(&mut self.segments));
         }
-        Ok(SlideContent { title, bodies })
+        Ok(SlideContent {
+            background,
+            inverted: self.inverted,
+            title,
+            bodies,
+        })
     }
 
     /// The paragraphs of a notes page.
@@ -596,7 +623,7 @@ impl<'a> ContentBuilder<'a> {
             color: if context.nested {
                 "tx1"
             } else {
-                code_text_color(self.theme)
+                code_text_color(self.theme, self.inverted)
             },
             link: None,
         };
@@ -698,10 +725,22 @@ pub fn is_bold(weight: &str) -> bool {
         || weight.parse::<u16>().is_ok_and(|weight| weight >= 600)
 }
 
-/// The theme color slot for text on the code background.
-fn code_text_color(theme: &Theme) -> &'static str {
-    match theme.colors.code_foreground() {
-        CodeForeground::Text => "tx1",
-        CodeForeground::Background => "bg1",
+fn has_diagram(block: &Block) -> bool {
+    match block {
+        Block::MermaidDiagram(_) => true,
+        Block::Blockquote(blocks) | Block::Region { body: blocks, .. } => {
+            blocks.iter().any(|node| has_diagram(&node.block))
+        }
+        Block::List { items, .. } => items.iter().flatten().any(|node| has_diagram(&node.block)),
+        _ => false,
+    }
+}
+
+/// The theme color slot for text on the code background. An inverted slide swaps the
+/// two slots, so the other one names the same color there.
+fn code_text_color(theme: &Theme, inverted: bool) -> &'static str {
+    match (theme.colors.code_foreground(), inverted) {
+        (CodeForeground::Text, false) | (CodeForeground::Background, true) => "tx1",
+        (CodeForeground::Background, false) | (CodeForeground::Text, true) => "bg1",
     }
 }

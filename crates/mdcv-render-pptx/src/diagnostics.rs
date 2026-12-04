@@ -11,6 +11,10 @@ pub enum Diagnostic {
     UnsupportedBlock { slide: u32, kind: &'static str },
     /// Speaker notes hold text only.
     NotInNotes { slide: u32, kind: &'static str },
+    /// Neither of the theme's text colors reads well on the slide's own background.
+    FaintBackground { slide: u32, color: String },
+    /// Diagrams are drawn for the theme's background, not the slide's.
+    DiagramOnBackground { slide: u32 },
     /// PowerPoint slides have a footer but no header.
     HeaderNotSupported,
     /// The link text is kept but is not clickable.
@@ -48,6 +52,14 @@ impl fmt::Display for Diagnostic {
             Self::NotInNotes { slide, kind } => write!(
                 f,
                 "slide {slide}: {kind} is not supported in speaker notes and is missing from them"
+            ),
+            Self::FaintBackground { slide, color } => write!(
+                f,
+                "slide {slide}: text is hard to read on the background {color}"
+            ),
+            Self::DiagramOnBackground { slide } => write!(
+                f,
+                "slide {slide}: Mermaid diagrams keep the theme's colors and may be hard to read on this background"
             ),
             Self::HeaderNotSupported => write!(
                 f,

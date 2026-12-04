@@ -35,6 +35,48 @@ fn inherit_color_map() -> Element {
     Element::new("p:clrMapOvr").child(Element::new("a:masterClrMapping"))
 }
 
+/// Which theme slots `bg1`, `tx1`, `bg2` and `tx2` name.
+fn color_slots(swapped: bool) -> [&'static str; 4] {
+    if swapped {
+        ["dk1", "lt1", "dk2", "lt2"]
+    } else {
+        ["lt1", "dk1", "lt2", "dk2"]
+    }
+}
+
+fn color_map(
+    element: &'static str,
+    [bg1, tx1, bg2, tx2]: [&'static str; 4],
+    link: &str,
+) -> Element {
+    [
+        ("bg1", bg1),
+        ("tx1", tx1),
+        ("bg2", bg2),
+        ("tx2", tx2),
+        ("accent1", "accent1"),
+        ("accent2", "accent2"),
+        ("accent3", "accent3"),
+        ("accent4", "accent4"),
+        ("accent5", "accent5"),
+        ("accent6", "accent6"),
+        ("hlink", link),
+        ("folHlink", "folHlink"),
+    ]
+    .into_iter()
+    .fold(Element::new(element), |map, (key, value)| {
+        map.attr(key, value)
+    })
+}
+
+fn background(color: &str) -> Element {
+    Element::new("p:bg").child(
+        Element::new("p:bgPr")
+            .child(Element::new("a:solidFill").child(srgb(color)))
+            .child(Element::new("a:effectLst")),
+    )
+}
+
 /// The background lives on the master so every slide inherits it and a user can
 /// change it in one place.
 pub fn slide_master(
@@ -52,43 +94,15 @@ pub fn slide_master(
     // Layouts and slides show the master's shapes, so one picture covers them all.
     tree = tree.children(logo.map(|(picture, frame)| graphics::picture(LOGO_ID, picture, frame)));
 
-    let [bg1, tx1, bg2, tx2] = if slots_are_swapped(theme) {
-        ["dk1", "lt1", "dk2", "lt2"]
-    } else {
-        ["lt1", "dk1", "lt2", "dk2"]
-    };
-    let color_map = [
-        ("bg1", bg1),
-        ("tx1", tx1),
-        ("bg2", bg2),
-        ("tx2", tx2),
-        ("accent1", "accent1"),
-        ("accent2", "accent2"),
-        ("accent3", "accent3"),
-        ("accent4", "accent4"),
-        ("accent5", "accent5"),
-        ("accent6", "accent6"),
-        ("hlink", "hlink"),
-        ("folHlink", "folHlink"),
-    ]
-    .into_iter()
-    .fold(Element::new("p:clrMap"), |map, (key, value)| {
-        map.attr(key, value)
-    });
+    let map = color_map("p:clrMap", color_slots(slots_are_swapped(theme)), "hlink");
 
     pml_root("p:sldMaster")
         .child(
             Element::new("p:cSld")
-                .child(
-                    Element::new("p:bg").child(
-                        Element::new("p:bgPr")
-                            .child(Element::new("a:solidFill").child(srgb(&theme.slide.background)))
-                            .child(Element::new("a:effectLst")),
-                    ),
-                )
+                .child(background(&theme.slide.background))
                 .child(tree),
         )
-        .child(color_map)
+        .child(map)
         .child(
             Element::new("p:sldLayoutIdLst").children((FIRST_LAYOUT_ID..).zip(layout_rels).map(
                 |(id, rel)| {
@@ -177,7 +191,16 @@ pub fn slide(
         }
     }
     tree = tree.children(extras::strip(theme, page, id, Some(number)));
-    pml_root("p:sld")
-        .child(Element::new("p:cSld").child(tree))
-        .child(inherit_color_map())
+    let mut common = Element::new("p:cSld");
+    if let Some(color) = &content.background {
+        common = common.child(background(color));
+    }
+    let colors = if content.inverted {
+        let slots = color_slots(!slots_are_swapped(theme));
+        // The theme's link color was chosen for the other background.
+        Element::new("p:clrMapOvr").child(color_map("a:overrideClrMapping", slots, slots[1]))
+    } else {
+        inherit_color_map()
+    };
+    pml_root("p:sld").child(common.child(tree)).child(colors)
 }

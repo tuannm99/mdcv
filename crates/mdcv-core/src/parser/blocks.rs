@@ -1,4 +1,4 @@
-use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Tag, TagEnd};
+use pulldown_cmark::{Alignment, BlockQuoteKind, CodeBlockKind, Event, HeadingLevel, Tag, TagEnd};
 
 use super::inline::{is_inline_leaf, parse_implicit_run, parse_inline_until};
 use super::{EventIter, IdGen};
@@ -40,11 +40,15 @@ pub(crate) fn parse_block(
                 block: promote_standalone_image(inline).map_or_else(Block::Image, Block::Paragraph),
             }))
         }
-        Event::Start(Tag::BlockQuote(_)) => {
+        Event::Start(Tag::BlockQuote(kind)) => {
+            let kind = *kind;
             events.next();
-            let (blocks, end) = parse_blocks_until(events, ids, |e| {
+            let (mut blocks, end) = parse_blocks_until(events, ids, |e| {
                 matches!(e, Event::End(TagEnd::BlockQuote(_)))
             })?;
+            if let Some(kind) = kind {
+                blocks.insert(0, alert_label(kind, ids, start));
+            }
             Ok(Some(BlockNode {
                 id: ids.next(),
                 span: start..end,
@@ -341,4 +345,20 @@ fn promote_standalone_image(mut inline: Vec<Inline>) -> Result<Vec<Inline>, crat
         }
     }
     Ok(inline)
+}
+
+/// A callout (`> [!NOTE]`) is a quote that opens with its kind in bold.
+fn alert_label(kind: BlockQuoteKind, ids: &mut IdGen, start: usize) -> BlockNode {
+    let label = match kind {
+        BlockQuoteKind::Note => "Note",
+        BlockQuoteKind::Tip => "Tip",
+        BlockQuoteKind::Important => "Important",
+        BlockQuoteKind::Warning => "Warning",
+        BlockQuoteKind::Caution => "Caution",
+    };
+    BlockNode {
+        id: ids.next(),
+        span: start..start,
+        block: Block::Paragraph(vec![Inline::Strong(vec![Inline::Text(label.to_string())])]),
+    }
 }

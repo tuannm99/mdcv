@@ -94,3 +94,8 @@ slide_numbers: false
 `slide_numbers` ghi đè `elements.page_number.enabled` của theme (theme `default` bật).
 PowerPoint không có header trên slide nên `header` gây cảnh báo ở PPTX. Trong DOCX số
 là số trang.
+
+## Màu nền và callout
+
+`::: background #0F172A` đổi nền slide hiện tại; `> [!NOTE]` tạo callout. Xem
+[ADR-0009](adr/0009-background-callouts.md).

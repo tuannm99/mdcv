@@ -20,9 +20,37 @@ impl Colors {
         is_dark(&self.code_background)
     }
 
+    /// How text should be colored on a slide that overrides the background with
+    /// `color`.
+    pub fn on_background(&self, color: &str) -> SlideInk {
+        let (text, background) = (
+            contrast_ratio(color, &self.text),
+            contrast_ratio(color, &self.background),
+        );
+        SlideInk {
+            inverted: background > text,
+            contrast: text.max(background),
+        }
+    }
+
     /// Whether this is a dark theme: light text reads better on `background`.
     pub fn background_is_dark(&self) -> bool {
         is_dark(&self.background)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SlideInk {
+    /// The theme's background color reads better as text than its text color.
+    pub inverted: bool,
+    /// WCAG contrast of the better of the two.
+    pub contrast: f32,
+}
+
+impl SlideInk {
+    /// Below WCAG AA for normal text.
+    pub fn is_faint(&self) -> bool {
+        self.contrast < 4.5
     }
 }
 

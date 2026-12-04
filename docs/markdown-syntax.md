@@ -83,6 +83,9 @@ Dòng directive bắt đầu ở cột 0. Chi tiết: [regions.md](regions.md).
 | `::: <vùng>` ... `:::` | đưa nội dung vào vùng |
 | `::: image` ... `:::` | ảnh có kích thước, căn lề, cắt, chú thích |
 | `::: notes` ... `:::` | ghi chú thuyết trình |
+| `::: background #RRGGBB` | màu nền slide |
+
+Callout dùng cú pháp GitHub: `> [!NOTE]`, `TIP`, `IMPORTANT`, `WARNING`, `CAUTION`.
 
 ## Ảnh
 
@@ -92,5 +95,5 @@ Dòng directive bắt đầu ở cột 0. Chi tiết: [regions.md](regions.md).
 
 - Gạch ngang `~~x~~` và task list `- [ ]`: hiện ra như chữ thường.
 - HTML nhúng: giữ như **chữ**, không được thực thi.
-- Directive theo slide cho màu nền, callout, màu hay style component.
+- Directive đổi màu chữ hay style của một thành phần.
 - Công thức toán, định nghĩa thuật ngữ.
