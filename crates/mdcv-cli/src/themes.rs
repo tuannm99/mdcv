@@ -73,6 +73,13 @@ impl LayoutSource for Layouts {
     }
 }
 
+/// Whether `name` has layouts of its own that another set can extend.
+pub fn has_layouts(directories: &[PathBuf], name: &str) -> bool {
+    Layouts(FsLayoutSource::new(directories.to_vec()))
+        .load(name)
+        .is_ok()
+}
+
 /// The theme's own layouts; without any, those of `default`.
 pub fn layouts(
     directories: &[PathBuf],

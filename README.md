@@ -73,6 +73,9 @@ theme: corporate
   footnote thật của Word.
 - Chưa hỗ trợ gạch ngang và task list: chúng hiện ra như chữ thường.
 
+Lệnh khác: `mdcv validate`, `mdcv inspect`, `mdcv theme list|inspect|validate|create`,
+`mdcv version`. Xem [docs/cli.md](docs/cli.md).
+
 ## Theme
 
 Theme nhúng sẵn: [`default`](themes/default/), [`corporate`](themes/corporate/),

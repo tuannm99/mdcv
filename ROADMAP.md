@@ -57,6 +57,9 @@ Bổ sung (2026-12-04):
   ([ADR-0008](docs/adr/0008-image-notes-footer.md), chờ duyệt): code + test xong, **chưa
   kiểm tra bằng PowerPoint/Word**.
 
+- Phase 9, CLI: `validate`, `inspect`, `theme list|inspect|validate|create`, `version`,
+  `--verbose`: code + test xong.
+
 ## Checkpoint báo cáo (mỗi phase, theo GUIDE §20)
 
 - Đã triển khai gì, file nào bị đụng tới.

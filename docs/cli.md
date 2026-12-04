@@ -1,7 +1,15 @@
 # CLI `mdcv`
 
-Bản **cơ bản**: mới có lệnh `build`. Các lệnh khác của `GUIDE.md` §14 (`theme ...`,
-`inspect`, `validate`) và chế độ `--verbose` thuộc phần còn lại của Phase 9.
+| Lệnh | Việc làm |
+|---|---|
+| `mdcv build <file> --to <định dạng>` | Render ra HTML, PPTX hoặc DOCX |
+| `mdcv validate <file>` | Render trong bộ nhớ và báo lỗi, cảnh báo; không ghi file. `--to` (mặc định `pptx`), `--strict` coi cảnh báo là lỗi |
+| `mdcv inspect <file>` | Liệt kê slide, layout, vùng, ảnh, sơ đồ, ghi chú |
+| `mdcv theme list` | Theme nhúng sẵn và theme tìm thấy trên đĩa |
+| `mdcv theme inspect <theme>` | Giá trị sau khi áp kế thừa, kèm layout và vùng |
+| `mdcv theme validate <theme>` | Kiểm tra theme và layout; cảnh báo tương phản thấp, vùng chồng nhau |
+| `mdcv theme create <tên>` | Tạo `themes/<tên>/` kế thừa `--extends` (mặc định `default`); `--dir` đổi thư mục |
+| `mdcv version` | Phiên bản mdcv và `mmdc` sẽ dùng |
 
 ## Cài đặt
 
@@ -39,6 +47,8 @@ mdcv build deck.md --to pptx --theme ./my-theme -o out/deck.pptx
 | `--mmdc PATH` | Đường dẫn Mermaid CLI; mặc định tìm `mmdc` trên `PATH` |
 | `--no-mermaid` | Không chạy `mmdc` |
 | `-q, --quiet` | Chỉ in lỗi |
+| `-v, --verbose` | In thêm theme, số slide, phiên bản `mmdc`, thời gian |
+| `--no-notes` | Bỏ ghi chú thuyết trình khỏi output |
 
 Mã thoát: `0` thành công, `1` build lỗi, `2` sai cú pháp lệnh. Cảnh báo và thông báo
 in ra stderr. File nguồn không bao giờ bị ghi đè; các file đầu ra khác bị ghi đè.
@@ -68,7 +78,3 @@ Nếu truyền `--mmdc` mà không chạy được thì luôn là lỗi. Cache s
   [regions.md](regions.md) cho cả hai output.
 - Chưa tùy chỉnh được theme, scale hay timeout của Mermaid qua dòng lệnh.
 - Chưa có cấu hình dự án.
-
-## Ghi chú thuyết trình
-
-`--no-notes` bỏ mọi khối `::: notes` khỏi output.
