@@ -70,7 +70,7 @@ Bổ sung (2026-12-04):
   chạy với `mmdc` thật, benchmark ([docs/performance.md](docs/performance.md)).
 
 - Tài liệu `GUIDE.md` §18, `CHANGELOG.md`, workflow phát hành (tạo bản nháp khi push
-  tag; **chưa chạy lần nào**), [checklist phát hành](docs/release-checklist.md): xong.
+  tag; chạy lần đầu với `v0.1.0`), [checklist phát hành](docs/release-checklist.md): xong.
   Sửa thêm: GIF thành khung tĩnh trong PPTX/DOCX; HTML không xuất link chạy được script.
   **Còn lại:** kiểm tra thủ công bằng PowerPoint/Word, duyệt ADR-0008, phát hành.
 
