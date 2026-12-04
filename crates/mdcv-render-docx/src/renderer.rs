@@ -84,16 +84,25 @@ pub fn render(
         body.slide(slide)?;
     }
 
-    let root = Element::new("w:document")
+    let mut root = Element::new("w:document")
         .attr("xmlns:w", NS_W)
         .attr("xmlns:r", NS_R)
         .attr("xmlns:wp", NS_WP)
-        .attr("xmlns:a", NS_A)
-        .child(
-            Element::new("w:body")
-                .children(body.take_blocks())
-                .child(section()),
+        .attr("xmlns:a", NS_A);
+    // A light document keeps Word's own white page; a dark theme needs its background
+    // for the text to be readable.
+    if drawing_theme::slots_are_swapped(theme) {
+        root = root.child(
+            Element::new("w:background")
+                .attr("w:color", styles::hex(&theme.colors.background))
+                .attr("w:themeColor", "background1"),
         );
+    }
+    let root = root.child(
+        Element::new("w:body")
+            .children(body.take_blocks())
+            .child(section()),
+    );
 
     let mut package = Package::default();
     package
@@ -133,7 +142,7 @@ pub fn render(
     part(
         "word/settings.xml",
         word_type!("settings"),
-        &styles::settings(),
+        &styles::settings(theme),
     )?;
     part(
         "word/theme/theme1.xml",

@@ -46,8 +46,10 @@ in ra stderr. File nguồn không bao giờ bị ghi đè; các file đầu ra k
 ## Theme
 
 Thứ tự tìm: `--theme-dir`, `themes/` cạnh file Markdown, `themes/` trong thư mục hiện
-tại, rồi theme nhúng sẵn trong binary (`default`, `corporate`). Theme không có
-`layouts.yaml` dùng layout của `default`.
+tại, rồi theme nhúng sẵn trong binary (`default`, `corporate`, `minimal`, `dark`,
+`editorial`, `startup`). Theme không có `layouts.yaml` dùng layout của `default`.
+`layouts.yaml` có thể bắt đầu từ bộ khác bằng `extends: <tên>` và chỉ ghi các layout
+muốn thay (thay cả layout, không trộn từng vùng).
 
 ## Mermaid
 

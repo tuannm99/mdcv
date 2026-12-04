@@ -1085,3 +1085,16 @@ fn every_layout_with_several_regions_can_be_filled() {
         assert_eq!(paragraph_texts(&parts["ppt/slides/slide1.xml"]), regions);
     }
 }
+
+#[test]
+fn dark_themes_swap_the_color_slots() {
+    let themes = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../themes");
+    let theme = load_theme(&FsThemeSource::new(vec![themes]), "dark").unwrap();
+    let document = mdcv_core::parse("a\n").unwrap();
+    let parts = unzip(&render_default(&document, &theme).unwrap().bytes);
+    let map = &elements(&parts["ppt/slideMasters/slideMaster1.xml"], "p:clrMap")[0];
+    assert_eq!((map["tx1"].as_str(), map["bg1"].as_str()), ("lt1", "dk1"));
+    let colors = &parts["ppt/theme/theme1.xml"];
+    let dk1 = colors.split("<a:dk1>").nth(1).unwrap();
+    assert!(dk1.starts_with(r#"<a:srgbClr val="0B1120""#));
+}

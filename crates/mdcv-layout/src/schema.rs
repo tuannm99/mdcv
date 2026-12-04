@@ -1,8 +1,6 @@
 //! Raw layout schema — exactly what one `layouts.yaml` file may contain (GUIDE.md
-//! §8's example). Unlike `mdcv-theme::schema`, there is no inheritance concept here
-//! (GUIDE.md never describes layouts extending one another), so fields are required,
-//! not `Option`-wrapped partials — a `layouts.yaml` either fully describes each named
-//! layout's regions or fails to load.
+//! §8's example). A file may `extends:` another set and replace whole layouts; regions
+//! are never merged one by one, so their fields stay required.
 
 use std::collections::HashMap;
 
@@ -11,6 +9,10 @@ use serde::Deserialize;
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct LayoutsFile {
+    /// The layout set this one starts from.
+    pub extends: Option<String>,
+    /// Added to the parent's layouts, replacing those of the same name.
+    #[serde(default)]
     pub layouts: HashMap<String, LayoutDef>,
 }
 

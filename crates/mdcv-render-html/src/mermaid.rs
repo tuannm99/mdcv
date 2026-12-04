@@ -82,11 +82,12 @@ pub const MERMAID_JS_CDN_URL: &str =
 
 /// The client-side bootstrap script, emitted only when at least one diagram actually
 /// used the fallback path (no prerenderer was supplied, or it declined that source).
-pub fn client_side_bootstrap_script() -> String {
+pub fn client_side_bootstrap_script(dark: bool) -> String {
+    let theme = if dark { "dark" } else { "default" };
     format!(
         r#"<script type="module">
   import mermaid from "{MERMAID_JS_CDN_URL}";
-  mermaid.initialize({{ startOnLoad: true, securityLevel: "strict" }});
+  mermaid.initialize({{ startOnLoad: true, securityLevel: "strict", theme: "{theme}" }});
 </script>"#
     )
 }

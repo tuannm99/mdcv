@@ -64,7 +64,7 @@ pub fn render(
         .unwrap_or_else(|| "mdcv presentation".to_string());
 
     let mermaid_script = if renderer.mermaid_fallback_used {
-        client_side_bootstrap_script()
+        client_side_bootstrap_script(theme.colors.background_is_dark())
     } else {
         String::new()
     };

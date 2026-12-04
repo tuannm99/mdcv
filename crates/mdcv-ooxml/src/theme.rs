@@ -19,12 +19,29 @@ pub fn theme(theme: &Theme) -> Element {
 
 fn color_scheme(theme: &Theme) -> Element {
     let colors = &theme.colors;
+    // Office expects the `dk` slots to be the dark ones. In a dark theme they hold the
+    // backgrounds, and documents map "text" to the `lt` slots (`slots_are_swapped`).
+    let (dk1, lt1, dk2, lt2) = if slots_are_swapped(theme) {
+        (
+            &colors.background,
+            &colors.text,
+            &colors.surface,
+            &colors.primary,
+        )
+    } else {
+        (
+            &colors.text,
+            &colors.background,
+            &colors.primary,
+            &colors.surface,
+        )
+    };
     // The schema fixes both the set of slots and their order.
     let slots = [
-        ("a:dk1", &colors.text),
-        ("a:lt1", &colors.background),
-        ("a:dk2", &colors.primary),
-        ("a:lt2", &colors.surface),
+        ("a:dk1", dk1),
+        ("a:lt1", lt1),
+        ("a:dk2", dk2),
+        ("a:lt2", lt2),
         ("a:accent1", &colors.primary),
         ("a:accent2", &colors.secondary),
         ("a:accent3", &colors.accent),
@@ -78,6 +95,11 @@ fn format_scheme() -> Element {
         .child(lines)
         .child(effects)
         .child(fills("a:bgFillStyleLst"))
+}
+
+/// Whether text and background take the opposite color slots from a light theme's.
+pub fn slots_are_swapped(theme: &Theme) -> bool {
+    theme.colors.background_is_dark()
 }
 
 pub const NS_A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";

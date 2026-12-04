@@ -1,5 +1,6 @@
 //! Slide master, one slide layout per usable mdcv layout, and slides.
 
+use mdcv_ooxml::theme::slots_are_swapped;
 use mdcv_theme::Theme;
 
 use super::presentation::FIRST_LAYOUT_ID;
@@ -39,11 +40,16 @@ pub fn slide_master(theme: &Theme, fallback: &Template, layout_rels: &[String]) 
         tree = tree.child(title_template(FIRST_SHAPE_ID, region));
     }
 
+    let [bg1, tx1, bg2, tx2] = if slots_are_swapped(theme) {
+        ["dk1", "lt1", "dk2", "lt2"]
+    } else {
+        ["lt1", "dk1", "lt2", "dk2"]
+    };
     let color_map = [
-        ("bg1", "lt1"),
-        ("tx1", "dk1"),
-        ("bg2", "lt2"),
-        ("tx2", "dk2"),
+        ("bg1", bg1),
+        ("tx1", tx1),
+        ("bg2", bg2),
+        ("tx2", tx2),
         ("accent1", "accent1"),
         ("accent2", "accent2"),
         ("accent3", "accent3"),

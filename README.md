@@ -73,7 +73,9 @@ theme: corporate
 
 ## Theme
 
-Theme nhúng sẵn: `default`, `corporate`. Theme riêng là một thư mục chứa `theme.yaml`,
+Theme nhúng sẵn: [`default`](themes/default/), [`corporate`](themes/corporate/),
+[`minimal`](themes/minimal/), [`dark`](themes/dark/), [`editorial`](themes/editorial/),
+[`startup`](themes/startup/); mỗi thư mục có ảnh xem trước. Theme riêng là một thư mục chứa `theme.yaml`,
 chỉ cần ghi phần muốn đổi:
 
 ```yaml
@@ -102,7 +104,7 @@ không được nhúng vào file: máy mở file cần có font đó.
   thuyết trình.
 - PPTX và DOCX chưa tô màu cú pháp code.
 - Chiều cao nội dung trong PPTX chỉ được ước lượng; xem cảnh báo tràn.
-- Sơ đồ Mermaid chưa lấy màu theo theme.
+- Sơ đồ Mermaid chỉ đổi giữa bộ màu sáng và tối, chưa lấy đúng màu của theme.
 
 ## Tài liệu
 

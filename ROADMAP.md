@@ -49,6 +49,10 @@ Bổ sung (2026-12-04):
   Phát hiện khi viết: footnote chưa bật nên `[^1]: từ` bị hiểu là link reference và
   nội dung không hiện ra (chưa sửa).
 
+- Phase 8: đủ 6 theme, mỗi theme có `theme.yaml`, `layouts.yaml`, `README.md`, ảnh
+  xem trước HTML. Thêm `extends` cho `layouts.yaml`; theme tối đảo slot màu trong PPTX,
+  DOCX và dùng Mermaid tối. **Chưa kiểm tra bằng PowerPoint/Word.**
+
 ## Checkpoint báo cáo (mỗi phase, theo GUIDE §20)
 
 - Đã triển khai gì, file nào bị đụng tới.
