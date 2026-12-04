@@ -672,7 +672,7 @@ fn frames(xml: &str) -> Vec<(i64, i64, i64, i64)> {
 }
 
 #[test]
-fn png_jpeg_and_gif_are_embedded_byte_for_byte_and_webp_becomes_png() {
+fn png_and_jpeg_are_embedded_byte_for_byte_and_gif_and_webp_become_png() {
     let originals = [
         ("a.png", png(4, 2)),
         ("b.jpg", encoded(4, 3, image::ImageFormat::Jpeg)),
@@ -693,15 +693,14 @@ fn png_jpeg_and_gif_are_embedded_byte_for_byte_and_webp_becomes_png() {
     let parts = unzip_bytes(&rendered.bytes);
     assert_eq!(
         media(&parts),
-        ["image1.png", "image2.jpeg", "image3.gif", "image4.png"]
+        ["image1.png", "image2.jpeg", "image3.png", "image4.png"]
     );
-    for (index, name) in ["image1.png", "image2.jpeg", "image3.gif"]
-        .iter()
-        .enumerate()
-    {
+    for (index, name) in ["image1.png", "image2.jpeg"].iter().enumerate() {
         assert_eq!(parts[&format!("ppt/media/{name}")], originals[index].1);
     }
-    assert!(parts["ppt/media/image4.png"].starts_with(b"\x89PNG"));
+    for name in ["image3.png", "image4.png"] {
+        assert!(parts[&format!("ppt/media/{name}")].starts_with(b"\x89PNG"));
+    }
 }
 
 #[test]

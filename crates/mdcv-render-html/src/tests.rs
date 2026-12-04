@@ -581,3 +581,19 @@ fn theme_fonts_and_logo_are_embedded_or_copied() {
         }
     }
 }
+
+#[test]
+fn links_that_could_run_script_are_not_exported() {
+    let html = render_html(
+        "[a](javascript:alert(1)) [b](JaVaScRiPt:x) [c](<java\tscript:x>) [d](data:text/html,x) [ok](https://example.com) [rel](page.html)\n",
+        &default_theme(),
+    );
+    let body = html
+        .split("<section")
+        .nth(1)
+        .unwrap()
+        .split("</section>")
+        .next()
+        .unwrap();
+    assert_eq!(body.matches("<a href=").count(), 2, "{body}");
+}

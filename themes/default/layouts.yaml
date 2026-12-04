@@ -2,10 +2,7 @@
 # theme's slide dimensions (theme.yaml: 13.333in x 7.5in, 16:9). Coordinates are
 # inches, matching theme.slide's unit (ARCHITECTURE.md §3).
 #
-# The 12 initial layouts GUIDE.md §8 lists by name. This is a real, loadable fixture
-# (same precedent as Phase 2 shipping a real themes/default/theme.yaml) — authoring
-# the equivalent layouts.yaml for the other five built-in themes is Phase 8's job
-# (ROADMAP.md), not this one's.
+# The 12 initial layouts GUIDE.md §8 lists by name. Other themes extend this set.
 layouts:
   title:
     regions:

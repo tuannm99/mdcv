@@ -19,6 +19,12 @@ impl Renderer<'_> {
             Inline::Strong(inner) => format!("<strong>{}</strong>", self.render_inlines(inner)?),
             Inline::Emphasis(inner) => format!("<em>{}</em>", self.render_inlines(inner)?),
             Inline::Code(code) => format!("<code>{}</code>", escape(code)),
+            Inline::Link { target, inline, .. } if runs_script(target) => {
+                self.warnings.push(format!(
+                    "link to '{target}' is kept as plain text because it could run script"
+                ));
+                self.render_inlines(inline)?
+            }
             Inline::Link {
                 target,
                 title,
@@ -44,4 +50,17 @@ impl Renderer<'_> {
             }
         })
     }
+}
+
+/// Whether following `target` could execute code in the page.
+fn runs_script(target: &str) -> bool {
+    // Browsers ignore control characters and spaces around and inside a scheme.
+    let compact: String = target
+        .chars()
+        .filter(|c| !c.is_ascii_control() && !c.is_whitespace())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    ["javascript:", "vbscript:", "data:"]
+        .iter()
+        .any(|scheme| compact.starts_with(scheme))
 }
