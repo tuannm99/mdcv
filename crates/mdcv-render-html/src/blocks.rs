@@ -157,7 +157,7 @@ impl Renderer<'_> {
     }
 
     fn render_code_block(&self, lang: Option<&str>, source: &str) -> String {
-        let highlighted = self.highlighter.highlight(lang, source);
+        let highlighted = self.highlighter.html(lang, source);
         format!(r#"<pre class="mdcv-code-block"><code class="code">{highlighted}</code></pre>"#)
     }
 

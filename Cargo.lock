@@ -564,6 +564,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "mdcv-highlight"
+version = "0.1.0"
+dependencies = [
+ "mdcv-theme",
+ "syntect",
+]
+
+[[package]]
 name = "mdcv-layout"
 version = "0.1.0"
 dependencies = [
@@ -596,6 +604,7 @@ dependencies = [
  "image",
  "mdcv-core",
  "mdcv-diagram",
+ "mdcv-highlight",
  "mdcv-ooxml",
  "mdcv-theme",
  "quick-xml",
@@ -613,9 +622,9 @@ dependencies = [
  "mdcv-assets",
  "mdcv-core",
  "mdcv-diagram",
+ "mdcv-highlight",
  "mdcv-layout",
  "mdcv-theme",
- "syntect",
  "tempfile",
  "thiserror",
 ]
@@ -628,6 +637,7 @@ dependencies = [
  "mdcv-assets",
  "mdcv-core",
  "mdcv-diagram",
+ "mdcv-highlight",
  "mdcv-layout",
  "mdcv-ooxml",
  "mdcv-theme",

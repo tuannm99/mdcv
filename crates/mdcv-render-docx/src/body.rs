@@ -7,6 +7,7 @@ use mdcv_core::ir::{
     Block, BlockNode, ColumnAlignment, Footnote, HorizontalAlign, ImageRef, Inline, Slide,
     TableBlock,
 };
+use mdcv_highlight::Highlighter;
 use mdcv_ooxml::media::{Crop, Graphic, MediaId, MediaStore, Mermaid};
 use mdcv_ooxml::package::{Relationships, HYPERLINK_REL, IMAGE_REL};
 use mdcv_ooxml::uri::external_uri;
@@ -101,6 +102,8 @@ struct RunStyle {
     italic: bool,
     code: bool,
     link: bool,
+    /// A syntax highlighting color.
+    color: Option<[u8; 3]>,
 }
 
 pub struct Sources<'a> {
@@ -317,7 +320,7 @@ impl<'a> BodyBuilder<'a> {
                     self.block(node, inner)?;
                 }
             }
-            Block::CodeBlock { source, .. } => self.code_block(source, context),
+            Block::CodeBlock { lang, source } => self.code_block(lang.as_deref(), source, context),
             Block::Table(table) => self.table(table, context)?,
             Block::Image(image) => self.figure(image, Sizing::default(), context)?,
             Block::Figure(figure) => {
@@ -428,25 +431,25 @@ impl<'a> BodyBuilder<'a> {
         Ok(())
     }
 
-    fn code_block(&mut self, source: &str, context: Context) {
+    fn code_block(&mut self, language: Option<&str>, source: &str, context: Context) {
         let gap = Scale::of(self.theme).twips(self.theme.spacing.paragraph);
-        let lines: Vec<&str> = source
-            .strip_suffix('\n')
-            .unwrap_or(source)
-            .split('\n')
-            .collect();
-        for (index, line) in lines.iter().enumerate() {
+        let lines = Highlighter::new(&self.theme.colors).lines(language, source);
+        let count = lines.len();
+        for (index, tokens) in lines.into_iter().enumerate() {
             let mut content = Vec::new();
-            push_text(
-                &mut content,
-                line.trim_end_matches('\r'),
-                &RunStyle::default(),
-                None,
-            );
+            for token in tokens {
+                let style = RunStyle {
+                    bold: token.bold,
+                    italic: token.italic,
+                    color: token.color,
+                    ..RunStyle::default()
+                };
+                push_text(&mut content, &token.text, &style, None);
+            }
             self.blocks.push(paragraph(
                 ParagraphSpec {
                     style: Some("Code"),
-                    after: (index + 1 == lines.len()).then_some(gap),
+                    after: (index + 1 == count).then_some(gap),
                     indent: context.indent(),
                     ..ParagraphSpec::default()
                 },
@@ -753,6 +756,10 @@ fn run_properties(style: &RunStyle, code_font: Option<&str>) -> Element {
         properties = properties
             .child(Element::new("w:i"))
             .child(Element::new("w:iCs"));
+    }
+    if let Some(color) = style.color {
+        let hex = mdcv_highlight::hex(color);
+        properties = properties.child(value("w:color", hex.trim_start_matches('#')));
     }
     properties
 }

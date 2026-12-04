@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use mdcv_assets::{AssetId, AssetRegistry};
 
-use crate::highlight::Highlighter;
 use crate::options::{OutputFile, RenderContext};
+use mdcv_highlight::Highlighter;
 
 /// Threads the mutable state a single render pass needs through block/inline
 /// rendering: the shared asset registry (GUIDE.md §10, owned by the caller — this

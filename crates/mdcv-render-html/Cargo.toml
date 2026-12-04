@@ -13,7 +13,7 @@ mdcv-theme = { path = "../mdcv-theme" }
 mdcv-assets = { path = "../mdcv-assets" }
 mdcv-diagram = { path = "../mdcv-diagram" }
 thiserror.workspace = true
-syntect.workspace = true
+mdcv-highlight = { path = "../mdcv-highlight" }
 base64.workspace = true
 
 [dev-dependencies]

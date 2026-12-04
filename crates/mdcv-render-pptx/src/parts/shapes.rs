@@ -232,7 +232,14 @@ fn run_properties(theme: &Theme, name: &'static str, style: &RunStyle) -> Elemen
     }
     // A hyperlink takes the theme's hyperlink color, so no fill is set on it.
     if style.link.is_none() {
-        properties = properties.child(scheme_fill(style.color));
+        let fill = match style.syntax {
+            Some(color) => Element::new("a:solidFill").child(
+                Element::new("a:srgbClr")
+                    .attr("val", mdcv_highlight::hex(color).trim_start_matches('#')),
+            ),
+            None => scheme_fill(style.color),
+        };
+        properties = properties.child(fill);
     }
     properties = properties.child(Element::new("a:latin").attr("typeface", typeface));
     if let Some(link) = &style.link {

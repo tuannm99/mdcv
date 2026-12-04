@@ -5,11 +5,11 @@ use mdcv_theme::Theme;
 use crate::css;
 use crate::error::HtmlResult;
 use crate::escape::escape;
-use crate::highlight::Highlighter;
 use crate::mermaid::client_side_bootstrap_script;
 use crate::nav;
 use crate::options::{OutputFile, OutputMode, RenderContext, RenderedSite};
 use crate::renderer::Renderer;
+use mdcv_highlight::Highlighter;
 
 /// Renders a whole [`Document`] to a single HTML page (GUIDE.md §12).
 ///
@@ -23,7 +23,7 @@ pub fn render(
     registry: &mut AssetRegistry,
     ctx: &RenderContext,
 ) -> HtmlResult<RenderedSite> {
-    let highlighter = Highlighter::new(theme.colors.code_background_is_dark());
+    let highlighter = Highlighter::new(&theme.colors);
     let mut renderer = Renderer::new(registry, ctx, &highlighter);
 
     let numbered = document
@@ -59,7 +59,7 @@ pub fn render(
     let mut stylesheet = renderer.branding_css(theme)?;
     stylesheet.push_str(&css::generate(theme));
     stylesheet.push('\n');
-    stylesheet.push_str(&highlighter.theme_css());
+    stylesheet.push_str(&highlighter.css());
     // After the highlighter's rules, which set their own background.
     stylesheet.push_str(css::CODE_BLOCK_OVERRIDE);
 

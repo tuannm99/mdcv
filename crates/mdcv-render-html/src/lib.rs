@@ -14,7 +14,6 @@ mod css;
 mod document;
 mod error;
 mod escape;
-mod highlight;
 mod images;
 mod inline;
 pub mod mermaid;

@@ -430,3 +430,14 @@ fn the_theme_logo_goes_in_the_page_header() {
     assert!(xml(&rendered, "word/_rels/header1.xml.rels").contains("media/"));
     assert!(!xml(&rendered, "word/_rels/document.xml.rels").contains("media/"));
 }
+
+#[test]
+fn code_in_a_known_language_is_highlighted() {
+    let colors = |markdown: &str| {
+        let parts = unzip(&build(markdown).bytes);
+        let xml = String::from_utf8(parts["word/document.xml"].clone()).unwrap();
+        elements(&xml, "w:color").len()
+    };
+    assert!(colors("```rust\nfn main() { let a = \"x\"; }\n```\n") > 0);
+    assert_eq!(colors("```\nfn main() { let a = \"x\"; }\n```\n"), 0);
+}

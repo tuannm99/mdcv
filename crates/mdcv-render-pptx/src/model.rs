@@ -16,6 +16,8 @@ pub enum Font {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunStyle {
+    /// A syntax highlighting color, used instead of `color`.
+    pub syntax: Option<[u8; 3]>,
     /// Points.
     pub size: f32,
     pub bold: bool,

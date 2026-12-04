@@ -1228,3 +1228,13 @@ fn headings_use_the_primary_color_and_captions_follow_their_picture() {
     let properties = caption.rsplit("<a:pPr").next().unwrap();
     assert!(properties.contains(r#"algn="ctr""#));
 }
+
+#[test]
+fn code_in_a_known_language_is_highlighted() {
+    let colors = |markdown: &str| {
+        let parts = unzip(&build(markdown).bytes);
+        elements(&parts["ppt/slides/slide1.xml"], "a:srgbClr").len()
+    };
+    assert!(colors("```rust\nfn main() { let a = \"x\"; }\n```\n") > 0);
+    assert_eq!(colors("```\nfn main() { let a = \"x\"; }\n```\n"), 0);
+}
