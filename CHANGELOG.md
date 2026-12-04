@@ -12,5 +12,7 @@
 - Theme: viền, đổ bóng, ảnh nền; sơ đồ theo màu theme; nhúng TTF vào DOCX.
 - Tuỳ chọn `--split-overflow` và `--allow-remote-images`.
 
+Binary Linux được liên kết tĩnh (musl).
+
 Chưa được xác nhận bằng Microsoft PowerPoint và Word cho phần lớn tính năng; xem
 `docs/release-checklist.md`.
