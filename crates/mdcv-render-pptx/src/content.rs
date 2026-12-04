@@ -31,6 +31,8 @@ const TABLE_SCALE: f32 = 0.8;
 const CAPTION_SCALE: f32 = 0.75;
 const CODE_LINE_HEIGHT: f32 = 1.35;
 const FOOTNOTE_SCALE: f32 = 0.7;
+/// The slot that holds `colors.primary` in light and dark themes alike.
+const HEADING_COLOR: &str = "tx2";
 /// Points.
 const NOTES_SIZE: f32 = 12.0;
 
@@ -466,7 +468,7 @@ impl<'a> ContentBuilder<'a> {
             italic: context.quoted,
             superscript: false,
             font: Font::Major,
-            color: "tx1",
+            color: HEADING_COLOR,
             link: None,
         };
         let mut paragraph = self.paragraph(inline, run, style, context);
