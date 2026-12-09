@@ -547,3 +547,56 @@ fn remote_images_are_downloaded_only_when_allowed() {
     let (ok, stderr) = run("b.md", &["--allow-remote-images"]);
     assert!(!ok && stderr.contains("only https"), "{stderr}");
 }
+
+#[test]
+fn a_directory_is_built_as_one_document() {
+    let dir = workspace(&[
+        (
+            "docs/README.md",
+            "# Docs\n\n- [Setup](setup.md)\n- [Api](api/auth.md)\n",
+        ),
+        ("docs/setup.md", "# Setup\n\nInstall it.\n"),
+        ("docs/api/auth.md", "# Auth\n\nToken.\n"),
+        ("docs/draft.md", "# Draft\n"),
+    ]);
+    let output = succeeds(&dir, &["build", "docs", "--to", "html"]);
+    assert!(stderr(&output).contains("draft.md"), "{}", stderr(&output));
+    let html = read(&dir, "docs.html");
+    let (setup, auth, draft) = (
+        html.find("Install it.").unwrap(),
+        html.find("Token.").unwrap(),
+        html.find(">Draft<").unwrap(),
+    );
+    assert!(setup < auth && auth < draft);
+}
+
+#[test]
+fn inspect_lists_the_order_of_a_directory() {
+    let dir = workspace(&[("d/10-b.md", "# B\n"), ("d/2-a.md", "# A\n")]);
+    let output = succeeds(&dir, &["inspect", "d"]);
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(text.contains("order: file names"), "{text}");
+    assert!(text.find("2-a.md").unwrap() < text.find("10-b.md").unwrap());
+    assert!(text.contains("slides: 2"), "{text}");
+}
+
+#[test]
+fn files_in_the_config_set_the_order_of_a_directory() {
+    let dir = workspace(&[
+        ("d/a.md", "# Aaa\n"),
+        ("d/b.md", "# Bbb\n"),
+        ("mdcv.yaml", "files: [d/b.md, d/a.md]\n"),
+    ]);
+    let output = succeeds(&dir, &["inspect", "d", "--config", "mdcv.yaml"]);
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(text.contains("order: files in the config"), "{text}");
+    assert!(text.find("b.md").unwrap() < text.find("a.md").unwrap());
+}
+
+#[test]
+fn a_directory_without_markdown_is_an_error() {
+    let dir = workspace(&[("d/notes.txt", "x")]);
+    let output = mdcv(&dir, &["build", "d", "--to", "html"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stderr(&output).contains("no Markdown files"));
+}

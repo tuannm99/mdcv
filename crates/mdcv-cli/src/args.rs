@@ -21,8 +21,11 @@ pub enum Command {
     Validate(ValidateArgs),
     /// Show the structure of a Markdown file.
     Inspect {
-        /// Markdown file to read.
+        /// Markdown file to read, or a directory to list the files of.
         input: PathBuf,
+        /// Project settings file; its `files` list sets the order for a directory.
+        #[arg(long, value_name = "FILE")]
+        config: Option<PathBuf>,
     },
     /// List, inspect, check and create themes.
     #[command(subcommand)]
@@ -86,7 +89,7 @@ impl ThemeDirs {
 
 #[derive(Debug, Args)]
 pub struct ValidateArgs {
-    /// Markdown file to check.
+    /// Markdown file, or directory of them, to check.
     pub input: PathBuf,
 
     /// Output format whose limitations are checked.
@@ -145,7 +148,7 @@ impl Format {
 
 #[derive(Debug, Clone, Args)]
 pub struct BuildArgs {
-    /// Markdown file to render.
+    /// Markdown file to render, or a directory of them to join into one document.
     pub input: PathBuf,
 
     /// Output format.
