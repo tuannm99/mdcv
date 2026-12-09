@@ -79,6 +79,31 @@ Bổ sung (2026-12-04):
   `--split-overflow`, nhúng TTF vào DOCX. ADR-0009 đến ADR-0011 **chờ duyệt**.
   **Còn lại:** kiểm tra bằng Microsoft Office, duyệt ADR-0008–0011, phát hành.
 
+## Kế hoạch tiếp theo: ghép nhiều file thành một tài liệu
+
+Trạng thái (2026-12-09): **code + test xong**, [ADR-0012](docs/adr/0012-merge-directory.md)
+**chờ duyệt**; xem [docs/cli.md](docs/cli.md#ghép-một-thư-mục). Chưa có: đổi link `.md`
+giữa các file thành link nội bộ. Trước đây `mdcv build` chỉ nhận một file. Mục tiêu: `mdcv build docs/ --to docx -o book.docx`, dùng được với bộ tài liệu có
+sẵn mà không phải đổi tên hay sửa file.
+
+Thứ tự file, lấy theo nguồn đầu tiên có:
+
+1. Danh sách khai báo trong file cấu hình (`--config`, mở rộng ADR-0010).
+2. File mục lục của thư mục (`SUMMARY.md`, `README.md`, `index.md`): theo thứ tự link
+   tới các file `.md` trong đó. File mục lục đứng đầu.
+3. Sắp theo tên, so số theo giá trị (`2-` trước `10-`).
+
+File không được mục lục nhắc tới thì xếp sau, theo tên, kèm cảnh báo; không tự bỏ file.
+Danh sách khai báo ở (1) thì ngược lại: chỉ ghép những file được liệt kê. Có cách in ra
+thứ tự sẽ ghép mà không build, để kiểm tra và chép vào file cấu hình.
+
+Ghép ở mức Document IR (không nối chuỗi Markdown):
+
+- Ảnh resolve theo thư mục của từng file; footnote không đụng nhau giữa các file.
+- Title và theme lấy từ file cấu hình, nếu không có thì từ file đầu tiên.
+- Mỗi file bắt đầu trang mới (DOCX) hoặc slide mới (PPTX).
+- Link giữa các file `.md`: bản đầu chỉ cảnh báo (đã làm), bản sau đổi thành link nội bộ.
+
 ## Checkpoint báo cáo (mỗi phase, theo GUIDE §20)
 
 - Đã triển khai gì, file nào bị đụng tới.

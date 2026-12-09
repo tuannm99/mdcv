@@ -4,6 +4,9 @@ use std::path::Path;
 
 use mdcv_core::ir::{Block, BlockNode, Inline, Slide};
 
+use crate::config::Config;
+use crate::project::{self, Order};
+
 #[derive(Default)]
 struct Counts {
     images: usize,
@@ -103,9 +106,32 @@ fn describe(slide: &Slide) -> String {
     line
 }
 
-pub fn run(input: &Path) -> Result<(), String> {
-    let source = crate::build::read_source(input)?;
-    let document = mdcv_core::parse(&source).map_err(|e| format!("{}: {e}", input.display()))?;
+pub fn run(input: &Path, config: Option<&Path>) -> Result<(), String> {
+    let document = if input.is_dir() {
+        let config = match config {
+            Some(path) => Config::load(path)?,
+            None => Config::default(),
+        };
+        let plan = project::plan(input, &config)?;
+        match &plan.order {
+            Order::Config => println!("order: files in the config"),
+            Order::Index(index) => println!("order: links in {}", index.display()),
+            Order::Name => println!("order: file names"),
+        }
+        println!("files: {}", plan.files.len());
+        let root = input.canonicalize().map_err(|e| e.to_string())?;
+        for (number, file) in plan.files.iter().enumerate() {
+            let shown = file.strip_prefix(&root).unwrap_or(file);
+            println!("{:>3}. {}", number + 1, shown.display());
+        }
+        for warning in &plan.warnings {
+            println!("warning: {warning}");
+        }
+        project::load(input, &config)?.document
+    } else {
+        let source = crate::build::read_source(input)?;
+        mdcv_core::parse(&source).map_err(|e| format!("{}: {e}", input.display()))?
+    };
     let metadata = &document.metadata;
     for (key, value) in [
         ("title", &metadata.title),

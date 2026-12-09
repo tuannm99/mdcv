@@ -12,6 +12,8 @@ pub struct Config {
     pub theme: Option<String>,
     pub theme_dirs: Vec<PathBuf>,
     pub asset_dirs: Vec<PathBuf>,
+    /// The files of a directory build, in order (ADR-0012).
+    pub files: Vec<PathBuf>,
     /// Same as `--allow-remote-images`.
     pub remote_images: bool,
     pub diagrams: Diagrams,
@@ -35,7 +37,12 @@ impl Config {
             serde_norway::from_str(&text).map_err(|e| failed(&e))?
         };
         let base = path.parent().unwrap_or(Path::new(""));
-        for directory in config.theme_dirs.iter_mut().chain(&mut config.asset_dirs) {
+        for directory in config
+            .theme_dirs
+            .iter_mut()
+            .chain(&mut config.asset_dirs)
+            .chain(&mut config.files)
+        {
             *directory = base.join(&directory);
         }
         if let Some(theme) = &mut config.theme {

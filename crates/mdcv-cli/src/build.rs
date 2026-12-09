@@ -16,7 +16,7 @@ use mdcv_theme::Theme;
 
 use crate::args::{BuildArgs, Format, ValidateArgs};
 use crate::config::Config;
-use crate::{diagrams, remote, themes};
+use crate::{diagrams, project, remote, themes};
 
 const ASSET_PAGE: &str = "presentation.html";
 
@@ -156,8 +156,14 @@ fn execute(args: &BuildArgs, dry_run: bool) -> Result<usize, String> {
     args.allow_remote_images |= config.remote_images;
     args.no_mermaid |= !config.mermaid_enabled();
     let input = args.input.display();
-    let source = read_source(&args.input)?;
-    let mut document = mdcv_core::parse(&source).map_err(|e| format!("{input}: {e}"))?;
+    let (mut document, project_warnings) = if args.input.is_dir() {
+        let project = project::load(&args.input, &config)?;
+        (project.document, project.warnings)
+    } else {
+        let source = read_source(&args.input)?;
+        let document = mdcv_core::parse(&source).map_err(|e| format!("{input}: {e}"))?;
+        (document, Vec::new())
+    };
     if args.no_notes {
         for slide in &mut document.slides {
             slide.speaker_notes.clear();
@@ -173,6 +179,8 @@ fn execute(args: &BuildArgs, dry_run: bool) -> Result<usize, String> {
     let args = &args;
 
     let markdown_dir = match args.input.parent() {
+        // The paths of a joined document are relative to the directory.
+        _ if args.input.is_dir() => args.input.clone(),
         Some(parent) if !parent.as_os_str().is_empty() => parent.to_path_buf(),
         _ => PathBuf::from("."),
     };
@@ -207,6 +215,9 @@ fn execute(args: &BuildArgs, dry_run: bool) -> Result<usize, String> {
         dry_run,
         warnings: Cell::new(0),
     };
+    for warning in project_warnings {
+        job.warn(warning);
+    }
     job.detail(format!("theme: {}", job.theme.name));
     // The DOCX renderer embeds them and reports the ones it cannot.
     if args.to == Format::Pptx {

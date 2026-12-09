@@ -6,6 +6,7 @@ mod build;
 mod config;
 mod diagrams;
 mod inspect;
+mod project;
 mod remote;
 mod theme_cmd;
 mod themes;
@@ -22,7 +23,7 @@ fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Build(args) => build::run(&args),
         Command::Validate(args) => build::validate(&args),
-        Command::Inspect { input } => inspect::run(&input),
+        Command::Inspect { input, config } => inspect::run(&input, config.as_deref()),
         Command::Theme(command) => theme_cmd::run(&command),
         Command::Version { mmdc } => {
             version(mmdc.as_deref());

@@ -2,9 +2,9 @@
 
 | Lệnh | Việc làm |
 |---|---|
-| `mdcv build <file> --to <định dạng>` | Render ra HTML, PPTX hoặc DOCX |
+| `mdcv build <file\|thư mục> --to <định dạng>` | Render ra HTML, PPTX hoặc DOCX; thư mục thì ghép các file `.md` thành một tài liệu |
 | `mdcv validate <file>` | Render trong bộ nhớ và báo lỗi, cảnh báo; không ghi file. `--to` (mặc định `pptx`), `--strict` coi cảnh báo là lỗi |
-| `mdcv inspect <file>` | Liệt kê slide, layout, vùng, ảnh, sơ đồ, ghi chú |
+| `mdcv inspect <file\|thư mục>` | Liệt kê slide, layout, vùng, ảnh, sơ đồ, ghi chú; thư mục thì in cả thứ tự file sẽ ghép |
 | `mdcv theme list` | Theme nhúng sẵn và theme tìm thấy trên đĩa |
 | `mdcv theme inspect <theme>` | Giá trị sau khi áp kế thừa, kèm layout và vùng |
 | `mdcv theme validate <theme>` | Kiểm tra theme và layout; cảnh báo tương phản thấp, vùng chồng nhau |
@@ -78,6 +78,24 @@ Nếu truyền `--mmdc` mà không chạy được thì luôn là lỗi. Cache s
   [regions.md](regions.md) cho cả hai output.
 - Theme, scale của Mermaid đặt qua theme ([mermaid.md](mermaid.md)); timeout cố định.
 - Chưa có cấu hình dự án.
+
+## Ghép một thư mục
+
+```sh
+mdcv inspect docs                                   # xem thứ tự file sẽ ghép
+mdcv build docs --to docx --page-breaks -o book.docx
+```
+
+Thứ tự: `files:` trong `--config`, nếu không có thì link trong `SUMMARY.md`/`README.md`/
+`index.md`, nếu không có thì theo tên file (số so theo giá trị). Xem
+[ADR-0012](adr/0012-merge-directory.md).
+
+```yaml
+# mdcv.yaml — đường dẫn tính từ file này
+files:
+  - docs/gioi-thieu.md
+  - docs/cai-dat.md
+```
 
 ## Cấu hình dự án và ảnh từ mạng
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Chưa phát hành
+
+- `build`, `validate`, `inspect` nhận thư mục: ghép các file `.md` thành một tài liệu theo
+  `files:` trong config, link trong mục lục, hoặc tên file (ADR-0012).
+
 ## 0.1.0 (2026-12-05)
 
 - Parser Markdown thành Document IR: bảng, footnote, frontmatter, slide, directive
